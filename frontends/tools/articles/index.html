@@ -36,7 +36,6 @@
     .sel-wrap img { width: 80px; height: 80px; border-radius: 10px; object-fit: cover; display: block; }
     .sel-remove { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--red); color: #fff; border: none; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .sel-order { position: absolute; bottom: 4px; left: 4px; background: rgba(0,0,0,0.65); color: #fff; font-size: 10px; font-weight: 700; border-radius: 4px; padding: 1px 5px; }
-    .sel-pending { position: absolute; bottom: 4px; right: 4px; background: var(--accent); color: var(--on-accent); font-size: 9px; font-weight: 700; border-radius: 4px; padding: 1px 5px; letter-spacing: 0.4px; }
     .add-btn { flex-shrink: 0; width: 80px; height: 80px; border-radius: 10px; border: 1.5px dashed var(--border); background: var(--surface2); color: var(--text-dim); font-size: 28px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 
     /* Chips & toggles */
@@ -88,7 +87,6 @@
     .picker-controls { padding: 10px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; display: flex; gap: 10px; align-items: center; }
     #picker-search { flex: 1; background: var(--surface2); border: 1.5px solid transparent; border-radius: 10px; color: var(--text); font-size: 15px; padding: 9px 14px; outline: none; font-family: inherit; }
     #picker-search:focus { border-color: var(--accent); }
-    .picker-cell.not-uploaded::before { content: 'Not on WP'; position: absolute; bottom: 4px; left: 4px; background: rgba(0,0,0,0.75); color: var(--red); font-size: 9px; font-weight: 700; padding: 2px 5px; border-radius: 3px; z-index: 2; }
     .picker-cell .order-badge { width: 22px; height: 22px; z-index: 2; }
     .picker-count { background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; border-radius: 10px; padding: 2px 8px; display: none; }
     .picker-count.show { display: inline-block; }
@@ -163,7 +161,7 @@
       <!-- Images -->
       <div class="card">
         <h2>Images</h2>
-        <div class="hint">Pick 1–6 images. The first becomes the featured image. Drag to reorder. Images not yet on WordPress get auto-uploaded (with VLM analysis for SEO metadata) before article generation.</div>
+        <div class="hint">Pick 1–6 images. The first becomes the featured image. Drag to reorder. Images without SEO metadata are analysed by the VLM before article generation.</div>
         <div class="images-strip" id="images-strip">
           <button class="add-btn" id="add-btn" onclick="openPicker()">+</button>
         </div>
@@ -254,7 +252,7 @@
             <button type="button" class="chip active" data-lang="en" onclick="toggleLang('en', this)">English</button>
             <button type="button" class="chip active" data-lang="de" onclick="toggleLang('de', this)">Deutsch</button>
           </div>
-          <div class="hint" style="margin-top:4px">Pick at least one. The model generates both internally for voice alignment, but only chosen languages are pushed to WordPress.</div>
+          <div class="hint" style="margin-top:4px">Pick at least one. The model generates both internally for voice alignment, but only chosen languages are saved to the site.</div>
         </div>
 
         <div class="switch">
@@ -263,10 +261,17 @@
         </div>
       </div>
 
+      <!-- Drafts waiting to go live -->
+      <div class="card" id="drafts-card" style="display:none">
+        <h2>Drafts</h2>
+        <div class="hint">Saved in the site repository, not live yet. Edit the Markdown file if you like, then publish.</div>
+        <div id="drafts-list"></div>
+      </div>
+
       <!-- Generate -->
       <div class="card">
         <button class="gen-btn" id="gen-btn" onclick="generate()" disabled>Generate Article</button>
-        <div class="hint" style="text-align:center">The job runs server-side and takes 5–10 minutes (image upload + VLM + LLM). You can lock the screen, switch tabs, or close the page — when you reopen this tool, it'll reconnect to the running job and show the result.</div>
+        <div class="hint" style="text-align:center">The job runs server-side and takes 5–10 minutes (VLM + LLM). You can lock the screen, switch tabs, or close the page — when you reopen this tool, it'll reconnect to the running job and show the result.</div>
       </div>
 
     </div>
@@ -305,10 +310,6 @@
   </div>
   <div class="picker-controls">
     <input type="search" id="picker-search" placeholder="Search…" autocomplete="off">
-    <div class="switch">
-      <input type="checkbox" id="picker-wp-only" onchange="onPickerFilterChange()">
-      <label for="picker-wp-only" style="white-space:nowrap;font-size:12px">WP only</label>
-    </div>
   </div>
   <div id="picker-grid"></div>
 </div>
@@ -346,7 +347,6 @@ const state = {
   singulart: [],   // [{title, url, thumbnail_url}, ...]
   // Image picker
   pickerImages: [], pickerSearch: '', pickerPage: 0, pickerLoading: false, pickerDone: false,
-  pickerWpOnly: false,
   pickerSelection: new Map(),
   // Video picker
   pickerVideos: [], pickerVideosLoaded: false, pickerVideosLoading: false,
@@ -427,11 +427,9 @@ function renderStrip() {
     wrap.className = 'sel-wrap';
     wrap.draggable = true;
     wrap.dataset.idx = String(idx);
-    const pendingBadge = img.wp_uploaded ? '' : '<span class="sel-pending" title="Will be uploaded to WordPress before generation">UPLOAD</span>';
     wrap.innerHTML = `
       <img src="${withAuth(img.thumb_url)}" alt="">
       <span class="sel-order">${idx+1}</span>
-      ${pendingBadge}
       <button class="sel-remove" onclick="removeImage(${idx})" title="Remove">×</button>`;
     _wireDrag(wrap);
     strip.insertBefore(wrap, addBtn);
@@ -443,14 +441,12 @@ function renderStrip() {
 
 function _updateImgStatus() {
   const n = state.selectedImages.length;
-  const pending = state.selectedImages.filter(i => !i.wp_uploaded).length;
   let layout = '';
   if (n === 0)      layout = '';
   else if (n === 1) layout = '1 image · single-image rich article (no gallery)';
   else if (n <= 3)  layout = `${n} images · 1 gallery after Concept`;
   else              layout = `${n} images · 2 galleries (split between Concept and Visual Language)`;
-  const upHint = pending ? ` · ${pending} will be uploaded + VLM-analyzed before generation (~30s each)` : '';
-  $('img-status').textContent = layout + upHint;
+  $('img-status').textContent = layout;
 }
 
 function removeImage(idx) {
@@ -503,11 +499,6 @@ function closePicker() {
   renderStrip();
 }
 
-function onPickerFilterChange() {
-  state.pickerWpOnly = $('picker-wp-only').checked;
-  loadPickerImages(true);
-}
-
 async function loadPickerImages(reset=false) {
   if (state.pickerLoading) return;
   if (!reset && state.pickerDone) return;
@@ -516,7 +507,6 @@ async function loadPickerImages(reset=false) {
   const offset = state.pickerPage * PICKER_LIMIT;
   const q = new URLSearchParams({ limit: String(PICKER_LIMIT), offset: String(offset) });
   if (state.pickerSearch) q.set('search', state.pickerSearch);
-  if (state.pickerWpOnly) q.set('wp_uploaded', 'true');
   try {
     const r = await api(`/api/images?${q}`);
     const imgs = await r.json();
@@ -525,7 +515,7 @@ async function loadPickerImages(reset=false) {
     state.pickerImages.push(...imgs);
     appendPickerCells(imgs);
     if (reset && imgs.length === 0) {
-      $('picker-grid').innerHTML = `<div class="picker-empty">No images. ${state.pickerWpOnly ? 'Try unchecking “WP only” or upload images via /tools/gallery first.' : ''}</div>`;
+      $('picker-grid').innerHTML = `<div class="picker-empty">No images.</div>`;
     }
   } catch (e) {
     ArtRium.toast(e.message || 'Failed to load images', true);
@@ -539,7 +529,6 @@ function appendPickerCells(imgs) {
   for (const img of imgs) {
     const cell = document.createElement('div');
     cell.className = 'picker-cell';
-    if (!img.wp_uploaded) cell.classList.add('not-uploaded');
     cell.dataset.id = img.id;
     const order = state.pickerSelection.get(img.id);
     if (order !== undefined) cell.classList.add('selected');
@@ -747,7 +736,7 @@ function updateVideoPickerCount() {
 
 async function _refreshYoutubeStatus() {
   try {
-    const r = await api('/api/wordpress/status');
+    const r = await api('/api/articles/status');
     const data = await r.json();
     state.youtubeConfigured = !!(data.youtube && data.youtube.configured);
   } catch (e) {
@@ -892,7 +881,7 @@ async function generate() {
   _enterBusy('Queuing job…');
 
   try {
-    const r = await api('/api/wordpress/article/generate', {
+    const r = await api('/api/articles/generate', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(body),
@@ -941,14 +930,14 @@ async function pollJob(jobId) {
   state.activeJobId = jobId;
   let job;
   try {
-    const r = await api(`/api/wordpress/article/jobs/${jobId}`);
+    const r = await api(`/api/articles/jobs/${jobId}`);
     job = await r.json();
   } catch (e) {
     // 404 (server restart wiped tracker) or network blip
     if (e.message?.includes('404') || /not found/i.test(e.message)) {
       localStorage.removeItem(JOB_STORAGE_KEY);
       _exitBusy();
-      renderError(`Job ${jobId.slice(0,8)}… is no longer tracked (server may have restarted). Any posts that did finish are still in WordPress.`);
+      renderError(`Job ${jobId.slice(0,8)}… is no longer tracked (server may have restarted). Any article that did finish is listed under Drafts.`);
       return;
     }
     // Transient error → keep polling
@@ -1007,6 +996,7 @@ function renderResult(data) {
   const list = $('result-list');
   list.innerHTML = '';
   data.articles.forEach(a => list.appendChild(makePostCard(a)));
+  loadDrafts();
 }
 
 function makePostCard(a) {
@@ -1029,7 +1019,7 @@ function makePostCard(a) {
       </div>` : ''}
     ${a.meta_description ? `
       <div class="post-row">
-        <div class="post-row-label">Meta description (Yoast)</div>
+        <div class="post-row-label">Meta description</div>
         <div class="post-row-value dim">${_esc(a.meta_description)}</div>
       </div>` : ''}
     ${a.excerpt ? `
@@ -1043,11 +1033,53 @@ function makePostCard(a) {
         <div class="post-tags">${tags}</div>
       </div>` : ''}
     <div class="post-actions">
-      <a class="post-action primary" href="${_esc(a.wp_link)}" target="_blank" rel="noopener">View</a>
-      <a class="post-action" href="${_esc(a.wp_link)}&action=edit" target="_blank" rel="noopener">Edit in WP</a>
+      ${a.status === 'published'
+        ? `<a class="post-action primary" href="${_esc(a.url)}" target="_blank" rel="noopener">View</a>`
+        : `<button class="post-action primary" onclick="publishDraft('${_esc(a.category)}','${_esc(a.key)}',this)">Publish</button>`}
+      <span class="post-action" style="cursor:default" title="Markdown file in the site repository">${_esc(a.file)}</span>
     </div>
   `;
   return card;
+}
+
+async function loadDrafts() {
+  try {
+    const r = await api('/api/articles/drafts');
+    const drafts = await r.json();
+    $('drafts-card').style.display = drafts.length ? '' : 'none';
+    const list = $('drafts-list');
+    list.innerHTML = '';
+    drafts.forEach(d => {
+      const row = document.createElement('div');
+      row.className = 'post-row';
+      row.innerHTML = `
+        <div class="post-row-label">${_esc(d.languages.join(' + ').toUpperCase())}</div>
+        <div class="post-row-value">${_esc(d.title)}</div>
+        <div class="post-actions"><button class="post-action primary" onclick="publishDraft('${_esc(d.category)}','${_esc(d.key)}',this)">Publish</button></div>`;
+      list.appendChild(row);
+    });
+  } catch (e) {
+    $('drafts-card').style.display = 'none';
+  }
+}
+
+async function publishDraft(category, key, btn) {
+  btn.disabled = true;
+  btn.textContent = 'Building and deploying…';
+  try {
+    await api('/api/articles/publish', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({category, key}),
+    });
+    btn.textContent = 'Live';
+    ArtRium.toast('Published');
+    loadDrafts();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'Publish';
+    ArtRium.toast(e.message || 'Publishing failed, the post is still a draft', true);
+  }
 }
 
 function renderError(msg) {
@@ -1111,6 +1143,7 @@ window.addEventListener('load', () => {
   renderVideoStrip();
   renderSingulartRows();
   _refreshYoutubeStatus();
+  loadDrafts();
   _resumeIfActiveJob();
   applySeriesDeepLink();
 });

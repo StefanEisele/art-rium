@@ -137,6 +137,12 @@ class Settings(BaseSettings):
     artist_website_url: str = ""    # e.g. https://www.stefaneisele.com
     artist_instagram_url: str = ""  # e.g. https://www.instagram.com/stefaneiseleart/
 
+    # Artist website: a static Astro site on Cloudflare Pages. Articles are written into its repository.
+    site_repo_dir: Path = Path("D:/01_projects/24_stefaneisele-art")
+    site_base_url: str = "https://www.stefaneisele.com"
+    site_pages_project: str = "stefaneisele-art"
+    site_production_branch: str = "master"
+
     # ── YouTube (used by the Articles tool to embed videos via wp:embed) ─────
     # OAuth Desktop-app credentials from Google Cloud Console:
     #   APIs & Services → Credentials → OAuth 2.0 Client IDs (Desktop app)

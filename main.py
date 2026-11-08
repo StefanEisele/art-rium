@@ -217,7 +217,7 @@ async def gate_frontend(request: Request, call_next):
 
 
 # ── Routers ──────────────────────────────────────────────────────────────────
-from routers import cut, embeddings, forms, generate, images, iterate, series, titler, instagram, vace, video, video_api, wordpress, system, improv, music  # noqa: E402  (after app is created)
+from routers import cut, embeddings, forms, generate, images, iterate, series, titler, instagram, vace, video, video_api, articles, system, improv, music  # noqa: E402  (after app is created)
 
 app.include_router(generate.router)
 app.include_router(images.router)
@@ -231,7 +231,7 @@ app.include_router(cut.router)
 app.include_router(vace.router)
 app.include_router(forms.router)
 app.include_router(embeddings.router)
-app.include_router(wordpress.router)
+app.include_router(articles.router)
 app.include_router(system.router)
 app.include_router(improv.router)
 app.include_router(music.router)

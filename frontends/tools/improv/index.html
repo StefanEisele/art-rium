@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0c">
+  <meta name="theme-color" content="#0d1113" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#e6e1d8" media="(prefers-color-scheme: light)">
   <title>Improv — art-rium</title>
   <link rel="stylesheet" href="/shared/shared.css">
   <style>
@@ -95,7 +96,7 @@
     .file-row button { background: none; border: none; color: var(--red); font-size: 18px; cursor: pointer; padding: 4px 8px; }
 
     /* Buttons */
-    .gen-btn { width: 100%; padding: 14px; border-radius: var(--radius-pill); border: none; background: var(--accent); color: var(--on-accent); font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.13s; }
+    .gen-btn { width: 100%; padding: 14px; border-radius: var(--radius-pill); border: 1px solid var(--action-line); background: var(--action-bg); color: var(--action-ink); font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.13s; }
     .gen-btn:disabled { opacity: 0.4; cursor: default; }
     .gen-btn:active:not(:disabled) { transform: scale(0.98); }
 
@@ -133,7 +134,7 @@
     #auth-panel { display: none; padding: 24px; background: var(--surface); border-radius: var(--radius); margin: 16px; gap: 12px; flex-direction: column; }
     #auth-panel.show { display: flex; }
     #auth-panel input { width: 100%; box-sizing: border-box; background: var(--surface2); border: 1.5px solid var(--border); border-radius: 10px; color: var(--text); padding: 10px 12px; font-size: 14px; }
-    #auth-panel button { padding: 10px; border-radius: 10px; border: none; background: var(--accent); color: var(--on-accent); font-weight: 700; cursor: pointer; }
+    #auth-panel button { padding: 10px; border-radius: 10px; border: 1px solid var(--action-line); background: var(--action-bg); color: var(--action-ink); font-weight: 700; cursor: pointer; }
 
     /* Steps 2–4, the run's status and result, then earlier runs. A column
        with its own gap, because the result sits between two cards and

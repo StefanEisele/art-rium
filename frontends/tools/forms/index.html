@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0e1013">
+<meta name="theme-color" content="#0d1113" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e6e1d8" media="(prefers-color-scheme: light)">
 <title>Formen</title>
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="/shared/shared.css">
@@ -140,11 +141,11 @@
   }
   .title-input:focus { border-color: var(--accent); }
   #save-btn {
-    width: 100%; background: var(--accent); color: var(--on-accent);
-    font-size: 16px; font-weight: 700; padding: 14px; border: none;
+    width: 100%; background: var(--action-bg); color: var(--action-ink);
+    font-size: 16px; font-weight: 700; padding: 14px; border: 1px solid var(--action-line);
     border-radius: var(--radius-pill); cursor: pointer; font-family: inherit; margin-top: 10px;
   }
-  #save-btn:hover:not(:disabled) { background: var(--accent-hover); }
+  #save-btn:hover:not(:disabled) { background: var(--action-hover); }
   #save-btn:disabled { opacity: .45; cursor: not-allowed; }
   .save-meta { font-size: 12px; color: var(--text-dim); margin-top: 8px; line-height: 1.5; font-variant-numeric: tabular-nums; }
   .progress { margin-top: 10px; display: none; }

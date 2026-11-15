@@ -2,61 +2,129 @@
    Included by every page. Defines the design system tokens + a handful of
    shared primitives. Page-specific overrides belong in each page's <style>.
 
-   Palette: Stefan's signature Rust Orange (primary) + Dim Blue (secondary)
-   on a deep near-black surface stack. Inspired by modern dark-mode app
-   chrome — soft radii, pill action buttons, subtle dividers.
+   Look (since 2026-11-15): the one of stefaneisele.com and its Werkstattbuch.
+   Warm against cold: Newsreader (serif, the hand) for text and titles,
+   Geist Mono (the machine) for everything you operate: buttons, inputs,
+   labels, chips. Night blue ground, paper text, rust and dim blue accents,
+   colours taken from the works' colour traces. Flat panels with hairlines
+   instead of shadows, small radii.
    ─────────────────────────────────────────────────────────────────────────── */
 
-/* ── Design tokens ── */
+@font-face {
+  font-family: 'Newsreader';
+  src: url(/shared/fonts/newsreader-latin-opsz-normal.woff2) format('woff2');
+  font-weight: 200 800; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Newsreader';
+  src: url(/shared/fonts/newsreader-latin-opsz-italic.woff2) format('woff2');
+  font-weight: 200 800; font-style: italic; font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url(/shared/fonts/geist-mono-latin-wght-normal.woff2) format('woff2');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+
+/* ── Design tokens ──
+   The Werkstattbuch's (stats.stefaneisele.com) values, dark and light, and
+   like the Werkstattbuch the tool follows the system setting. */
 :root {
-  /* Surfaces — near-black background, ascending tiers for cards / inputs / modals */
-  --bg:         #0a0a0c;
-  --surface:    #141417;
-  --surface2:   #1d1d22;
-  --surface3:   #26262c;
+  color-scheme: dark;
 
-  /* Borders — subtle, faintly cool */
-  --border:        rgba(255,255,255,0.07);
-  --border-strong: rgba(255,255,255,0.14);
+  /* Surfaces — night blue, ascending tiers for cards / inputs / modals */
+  --bg:         #0d1113;
+  --surface:    #151a1e;
+  --surface2:   #1b2125;
+  --surface3:   #232b31;
 
-  /* Text */
-  --text:       #f0f0f3;
-  --text-dim:   #8a8a93;
-  --text-faint: #56565d;
+  /* Borders — hairlines, like the site */
+  --border:        #263038;
+  --border-strong: #34414b;
 
-  /* Primary accent — rust orange (Stefan's signature) */
-  --accent:        #e07a3a;
-  --accent-hover:  #ec8a4d;
-  --accent-tap:    #c5642a;
-  --accent-soft:   rgba(224,122,58,0.14);
-  --accent-border: rgba(224,122,58,0.45);
-  --on-accent:     #fff;            /* text colour on filled accent surfaces */
+  /* Text — paper on night blue */
+  --text:       #ebe6dd;
+  --text-dim:   #959ca1;
+  --text-faint: #5f6a70;
 
-  /* Secondary accent — dim blue (Stefan's signature) */
-  --accent-2:        #6b8fb5;
-  --accent-2-hover:  #7c9fc4;
-  --accent-2-soft:   rgba(107,143,181,0.14);
-  --accent-2-border: rgba(107,143,181,0.45);
-  --on-accent-2:     #fff;
+  /* Primary accent — rust */
+  --accent:        #d07447;
+  --accent-hover:  #db8459;
+  --accent-tap:    #b8613a;
+  --accent-soft:   rgba(208,116,71,0.12);
+  --accent-border: rgba(208,116,71,0.45);
+  --on-accent:     #111518;         /* text colour on filled accent surfaces */
 
-  /* Semantic — desaturated to match the dim palette */
-  --green:      #4ea870;
-  --red:        #c54a3b;
-  --yellow:     #d9a544;
+  /* Secondary accent — dim blue */
+  --accent-2:        #7895a1;
+  --accent-2-hover:  #87a3ae;
+  --accent-2-soft:   rgba(120,149,161,0.14);
+  --accent-2-border: rgba(120,149,161,0.45);
+  --on-accent-2:     #111518;
 
-  /* Radii — softer than before, matches the reference's roundedness */
-  --radius-sm:   10px;
-  --radius:      14px;
-  --radius-lg:   18px;
-  --radius-xl:   22px;
-  --radius-pill: 999px;
+  /* Action buttons (Generate, Save, Share …): a field with a rust hairline
+     and rust lettering, the way the Werkstattbuch uses rust, as an accent
+     rather than a filled block. Counters, picked chips and progress stay filled. */
+  --action-bg:     rgba(208,116,71,0.05);
+  --action-hover:  rgba(208,116,71,0.14);
+  --action-line:   var(--accent);
+  --action-ink:    var(--accent);
 
-  /* Shadows */
-  --shadow-card:  0 1px 3px rgba(0,0,0,0.45);
-  --shadow-modal: 0 -10px 36px rgba(0,0,0,0.55);
+  /* Semantic — the Werkstattbuch's, validated against this ground */
+  --green:      #2a9f86;
+  --red:        #d0614a;
+  --yellow:     #d6a347;
 
-  /* Font stack */
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  /* Radii — small, like the Werkstattbuch's panels. --radius-pill keeps its
+     name for the pages that use it, but buttons are no longer pills. */
+  --radius-sm:   6px;
+  --radius:      8px;
+  --radius-lg:   10px;
+  --radius-xl:   12px;
+  --radius-pill: 6px;
+
+  /* Shadows — almost none; hairlines carry the structure */
+  --shadow-card:  0 1px 2px rgba(0,0,0,0.25);
+  --shadow-modal: 0 -10px 36px rgba(0,0,0,0.5);
+
+  /* Fonts */
+  --font-serif: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+  --font-mono:  'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font: var(--font-serif);
+}
+
+/* Paper by day: the Werkstattbuch's light values. */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg:         #e6e1d8;
+    --surface:    #f1ede6;
+    --surface2:   #f7f4ef;
+    --surface3:   #ddd6ca;
+    --border:        #d3ccc0;
+    --border-strong: #bdb4a6;
+    --text:       #16191c;
+    --text-dim:   #5d6266;
+    --text-faint: #8b938f;
+    --accent:        #9a4524;
+    --accent-hover:  #85391b;
+    --accent-tap:    #6f2f15;
+    --accent-soft:   rgba(154,69,36,0.10);
+    --accent-border: rgba(154,69,36,0.40);
+    --on-accent:     #f6f2ec;
+    --accent-2:        #3d5d6a;
+    --accent-2-hover:  #324e59;
+    --accent-2-soft:   rgba(61,93,106,0.12);
+    --accent-2-border: rgba(61,93,106,0.40);
+    --on-accent-2:     #f6f2ec;
+    --action-bg:     rgba(154,69,36,0.04);
+    --action-hover:  rgba(154,69,36,0.11);
+    --green:      #00806a;
+    --red:        #b0402b;
+    --yellow:     #946200;
+    --shadow-card:  0 1px 2px rgba(22,25,28,0.08);
+    --shadow-modal: 0 -10px 36px rgba(22,25,28,0.18);
+  }
 }
 
 /* ── Base reset ── */
@@ -68,9 +136,39 @@ html, body {
   color: var(--text);
   font-family: var(--font);
   font-size: 16px;
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
+  scrollbar-color: var(--border-strong) var(--bg);
 }
+
+::selection { background: var(--accent); color: var(--bg); }
+
+/* The machine: everything you operate is set in Geist Mono. Many pages give
+   their controls `font-family: inherit`, which would pull in the serif of the
+   body, so this one rule is !important on purpose. Pages that want the serif
+   on a control (a title field) opt back in with .serif. */
+button, input, select, textarea, label, summary, code, kbd, pre,
+.btn, .chip, .chip-btn, .pass-btn, .label, .section-label, .status-badge, .step-pill,
+.fold-title, .fold-value, .back-btn, .lang-badge, .post-tag, .picker-done-btn, .picker-count {
+  font-family: var(--font-mono) !important;
+  font-variant-ligatures: none;
+}
+/* Geist Mono runs wider than the system sans the pages were laid out for.
+   Matching the x-height brings its width back to roughly where it was, so
+   tabs and button rows keep fitting. And mono is never bold on the site: the
+   heaviest control weight is 500. */
+button, input, select, textarea, summary,
+.btn, .chip, .chip-btn, .pass-btn, .fold-title, .picker-done-btn {
+  font-size-adjust: ex-height 0.46;
+}
+button, label, summary,
+.btn, .chip, .chip-btn, .pass-btn, .label, .section-label, .status-badge, .step-pill,
+.fold-title, .lang-badge, .post-tag, .picker-done-btn, .picker-count {
+  font-weight: 500 !important;
+}
+.serif, input.serif, textarea.serif { font-family: var(--font-serif) !important; font-size-adjust: none; }
+input::placeholder, textarea::placeholder { font-family: var(--font-mono); }
 
 /* ── Connection dot ── */
 .dot {
@@ -114,9 +212,9 @@ html, body {
 .btn:hover    { border-color: var(--border-strong); background: var(--surface2); }
 .btn:active   { transform: scale(0.97); }
 .btn:disabled { opacity: 0.4; cursor: default; transform: none; }
-.btn.primary  { background: var(--accent);   border-color: var(--accent);   color: var(--on-accent); }
-.btn.primary:hover  { background: var(--accent-hover); border-color: var(--accent-hover); }
-.btn.primary:active { background: var(--accent-tap);   border-color: var(--accent-tap); }
+.btn.primary  { background: var(--action-bg); border-color: var(--action-line); color: var(--action-ink); }
+.btn.primary:hover  { background: var(--action-hover); }
+.btn.primary:active { background: var(--action-hover); }
 .btn.secondary { background: var(--accent-2); border-color: var(--accent-2); color: var(--on-accent-2); }
 .btn.secondary:hover { background: var(--accent-2-hover); border-color: var(--accent-2-hover); }
 .btn.ghost    { background: none; border-color: transparent; color: var(--accent); }
@@ -155,14 +253,14 @@ html, body {
 .chip-btn.on:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .chip-btn.apply {
   border-radius: var(--radius-pill);
-  background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+  background: var(--action-bg); border-color: var(--action-line); color: var(--action-ink);
 }
-.chip-btn.apply:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+.chip-btn.apply:hover:not(:disabled) { background: var(--action-hover); border-color: var(--action-line); color: var(--action-ink); }
 .chip-btn.remove {
   border-radius: var(--radius-pill);
   background: none; border-color: var(--red); color: var(--red);
 }
-.chip-btn.remove:hover:not(:disabled) { background: rgba(197,74,59,0.12); border-color: var(--red); color: var(--red); }
+.chip-btn.remove:hover:not(:disabled) { background: rgba(208,97,74,0.12); border-color: var(--red); color: var(--red); }
 
 /* One choice's worth of chips, kept together and away from the next choice. */
 .chip-group { display: inline-flex; gap: 5px; flex-wrap: wrap; }
@@ -300,7 +398,7 @@ header {
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
-header h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.4px; flex: 1; }
+header h1 { font-family: var(--font-serif); font-size: 24px; font-weight: 400; font-style: italic; letter-spacing: -0.2px; line-height: 1.1; flex: 1; }
 
 /* ── Card ── */
 .card {
@@ -313,12 +411,13 @@ header h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.4px; flex: 1; 
   gap: 14px;
 }
 .card + .card { margin-top: 14px; }
-.card h2 { font-size: 15px; font-weight: 700; }
+.card h2 { font-family: var(--font-mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
+.card h2 span { text-transform: none; letter-spacing: 0; }
 
 /* ── Section / field labels ── */
 .label, .section-label {
-  font-size: 11px; font-weight: 700; color: var(--text-dim);
-  text-transform: uppercase; letter-spacing: 0.6px;
+  font-size: 11px; font-weight: 500; color: var(--text-dim);
+  text-transform: uppercase; letter-spacing: 0.08em;
   display: block; margin-bottom: 6px;
 }
 
@@ -328,7 +427,7 @@ header h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.4px; flex: 1; 
 .progress-track { width: 100%; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
 .progress-fill {
   height: 100%; border-radius: 3px;
-  background: linear-gradient(90deg, var(--accent), #7dd3fc);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
   transition: width 0.6s ease;
 }
 
@@ -348,7 +447,7 @@ header h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.4px; flex: 1; 
   transition: all 0.2s;
 }
 .step-pill.done {
-  background: rgba(50,215,75,0.12); color: var(--green); border-color: rgba(50,215,75,0.25);
+  background: rgba(42,159,134,0.14); color: var(--green); border-color: rgba(42,159,134,0.35);
 }
 .step-pill.active {
   background: var(--accent); color: var(--on-accent); border-color: var(--accent);
@@ -386,8 +485,8 @@ header h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.4px; flex: 1; 
 }
 .picker-header h2 { font-size: 17px; font-weight: 700; flex: 1; }
 .picker-done-btn {
-  background: var(--accent); border: none;
-  color: var(--on-accent); font-size: 14px; font-weight: 700;
+  background: var(--action-bg); border: 1px solid var(--action-line);
+  color: var(--action-ink); font-size: 14px; font-weight: 700;
   padding: 7px 16px; border-radius: 8px;
   cursor: pointer; font-family: inherit;
   -webkit-tap-highlight-color: transparent;
@@ -417,7 +516,7 @@ header h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.4px; flex: 1; 
 }
 .picker-cell .sel-overlay {
   position: absolute; inset: 0;
-  background: rgba(224,122,58,0.35);
+  background: rgba(208,116,71,0.35);
   display: none; align-items: center; justify-content: center;
   font-size: 28px; color: #fff;
 }

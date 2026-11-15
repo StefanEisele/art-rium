@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import mimetypes
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -93,6 +94,9 @@ async def lifespan(app: FastAPI):
             pass
 
 
+# Windows' registry does not know .woff2, so the fonts in /shared/fonts would go out as text/plain.
+mimetypes.add_type("font/woff2", ".woff2")
+
 app = FastAPI(title="art-rium", lifespan=lifespan)
 
 
@@ -106,7 +110,11 @@ async def no_cache_html(request, call_next):
     # static extensions serve a stale copy for hours after a deploy, causing
     # new HTML to pair with old CSS/JS and silently breaking layout.
     is_html = response.headers.get("content-type", "").startswith("text/html")
-    is_shared = request.url.path.startswith("/shared/")
+    is_fonts = request.url.path.startswith("/shared/fonts/")
+    is_shared = request.url.path.startswith("/shared/") and not is_fonts
+    if is_fonts and response.status_code == 200:
+        # Font files never change under the same name: cache them for good.
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     if is_html or is_shared:
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
@@ -125,15 +133,26 @@ _LOGIN_HTML = """<!doctype html>
 <title>art-rium</title>
 <style>
   html,body{height:100%;margin:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:#0f0f10;color:#eee;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
-  .card{max-width:340px;width:100%;background:#1a1a1c;border-radius:14px;padding:28px 24px;box-shadow:0 4px 24px rgba(0,0,0,.4)}
-  h1{margin:0 0 4px;font-size:22px;font-weight:600}
-  p{margin:0 0 20px;color:#888;font-size:14px}
-  label{display:block;font-size:12px;color:#888;margin-bottom:6px}
-  input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #333;background:#0f0f10;color:#eee;font-size:14px}
-  input:focus{outline:none;border-color:#666}
-  button{width:100%;margin-top:14px;padding:11px;border:none;border-radius:8px;background:#fff;color:#000;font-size:14px;font-weight:600;cursor:pointer}
-  .err{color:#e85;font-size:13px;margin-top:12px;text-align:center}
+  body{font-family:'Iowan Old Style',Georgia,serif;background:#111518;color:#ebe6dd;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  .card{max-width:340px;width:100%;background:#161b1f;border:1px solid #262e34;border-radius:8px;padding:28px 24px}
+  h1{margin:0 0 4px;font-size:34px;font-weight:300;font-style:italic;line-height:1}
+  p{margin:0 0 20px;color:#929ba0;font-size:15px}
+  label,input,button,.err{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+  label{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#929ba0;margin-bottom:6px}
+  input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:6px;border:1px solid #34414b;background:#1c2227;color:#ebe6dd;font-size:14px}
+  input:focus{outline:none;border-color:#d07447}
+  button{width:100%;margin-top:14px;padding:11px;border:none;border-radius:999px;background:#d07447;color:#111518;font-size:14px;font-weight:500;cursor:pointer}
+  .err{color:#d0614a;font-size:13px;margin-top:12px;text-align:center}
+  button{background:rgba(208,116,71,.05);color:#d07447;border:1px solid #d07447;border-radius:6px}
+  @media (prefers-color-scheme:light){
+    body{background:#e6e1d8;color:#16191c}
+    .card{background:#f1ede6;border-color:#d3ccc0}
+    p,label{color:#5d6266}
+    input{background:#f7f4ef;border-color:#bdb4a6;color:#16191c}
+    input:focus{border-color:#9a4524}
+    button{background:rgba(154,69,36,.04);color:#9a4524;border-color:#9a4524}
+    .err{color:#b0402b}
+  }
 </style>
 </head><body>
 <form class="card" method="get" action="/" onsubmit="try{localStorage.setItem('z_apikey',document.getElementById('k').value)}catch(e){}">

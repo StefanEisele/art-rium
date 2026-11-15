@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0c">
+  <meta name="theme-color" content="#0d1113" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#e6e1d8" media="(prefers-color-scheme: light)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Gallery">
@@ -368,10 +369,11 @@
       transition: transform .22s cubic-bezier(.2,.8,.3,1);
     }
     .undo-bar.show { transform: translateX(-50%) translateY(0); }
+    .undo-bar:not(.show) { box-shadow: none; }   /* its shadow would peek in from below the screen */
     .undo-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .undo-bar button {
-      flex: 0 0 auto; border: none; border-radius: var(--radius-pill);
-      background: var(--accent); color: var(--on-accent);
+      flex: 0 0 auto; border: 1px solid var(--action-line); border-radius: var(--radius-pill);
+      background: var(--action-bg); color: var(--action-ink);
       font: inherit; font-weight: 700; padding: 7px 14px; cursor: pointer;
     }
 
@@ -1111,7 +1113,7 @@
       transform: translateX(-50%);
       max-width: calc(100% - 32px);
       padding: 7px 13px; border-radius: var(--radius-pill);
-      background: rgba(10,10,12,.78); color: var(--text);
+      background: rgba(10,10,12,.78); color: #ebe6dd;
       font-size: 12px; font-weight: 600; white-space: nowrap;
       overflow: hidden; text-overflow: ellipsis;
       pointer-events: none; opacity: 0; transition: opacity .3s;
@@ -1748,7 +1750,7 @@
     <div style="font-size:12px;color:var(--text-dim)" id="vd-date"></div>
     <div class="vd-actions">
       <a class="vd-btn download" id="vd-download" href="#">Download</a>
-      <button class="vd-btn" id="vd-save" onclick="saveActiveVideo()" style="background:var(--accent);color:#000">Save</button>
+      <button class="vd-btn" id="vd-save" onclick="saveActiveVideo()" style="background:var(--action-bg);color:var(--action-ink);border:1px solid var(--action-line)">Save</button>
       <button class="vd-btn delete" id="vd-delete" onclick="deleteActiveVideo()">Delete</button>
     </div>
   </div>

@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0c">
+  <meta name="theme-color" content="#0d1113" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#e6e1d8" media="(prefers-color-scheme: light)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="art-rium">
@@ -24,7 +25,7 @@
       padding: 30px 20px 22px;
       border-bottom: none;
     }
-    .brand h1 { font-size: 27px; font-weight: 800; letter-spacing: -0.9px; line-height: 1; }
+    .brand h1 { font-size: 34px; font-weight: 300; font-style: italic; letter-spacing: -0.3px; line-height: 1; }
     .brand p  { font-size: 13px; color: var(--text-dim); margin-top: 7px; }
     /* The server connection only speaks up when it is not fine — while
        connected, the queue line below already says all is well. */
@@ -42,8 +43,9 @@
     /* ── Group label: small caps with a hairline running out to the edge ── */
     .group {
       display: flex; align-items: center; gap: 14px;
-      font-size: 11px; font-weight: 700; color: var(--text-faint);
-      text-transform: uppercase; letter-spacing: 1.3px;
+      font-family: var(--font-mono);
+      font-size: 11px; font-weight: 500; color: var(--text-dim);
+      text-transform: uppercase; letter-spacing: 0.08em;
       margin-bottom: 14px;
     }
     .group::after { content: ''; flex: 1; height: 1px; background: var(--border); }
@@ -79,7 +81,7 @@
       -webkit-user-drag: none;
       transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
-    .tool-name { align-self: end; font-size: 15px; font-weight: 650; letter-spacing: -0.2px; }
+    .tool-name { align-self: end; font-size: 18px; font-weight: 400; font-style: italic; letter-spacing: 0; }
     .tool-desc {
       align-self: start; margin-top: 3px;
       font-size: 12.5px; line-height: 1.4; color: var(--text-dim);
@@ -112,7 +114,7 @@
 
     @media (min-width: 720px) {
       header { padding: 44px 32px 30px; }
-      .brand h1 { font-size: 32px; }
+      .brand h1 { font-size: 44px; }
       main { padding: 0 32px; gap: 40px; }
       .tools { gap: 12px; }
       .tool { padding: 14px 52px 14px 18px; column-gap: 20px; }
@@ -197,8 +199,8 @@
 
     .connect-btn {
       padding: 13px 16px; border-radius: var(--radius-pill);
-      border: none; background: var(--accent);
-      color: var(--on-accent); font-size: 15px; font-weight: 700;
+      border: 1px solid var(--action-line); background: var(--action-bg);
+      color: var(--action-ink); font-size: 15px; font-weight: 700;
       cursor: pointer; font-family: inherit; transition: all 0.13s;
       -webkit-tap-highlight-color: transparent;
     }

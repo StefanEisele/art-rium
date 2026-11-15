@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0c">
+  <meta name="theme-color" content="#0d1113" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#e6e1d8" media="(prefers-color-scheme: light)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Instagram — art-rium</title>
@@ -174,7 +175,7 @@
     .dispatch-row {
       display: flex; align-items: center; gap: 10px;
       padding: 10px 12px;
-      background: var(--bg-elev, #1c1f24);
+      background: var(--surface2);
       border-radius: 8px;
       border: 1px solid var(--border, #2a2f36);
     }
@@ -495,13 +496,13 @@
     /* Submit */
     .schedule-btn {
       width: 100%; padding: 14px;
-      border-radius: var(--radius-pill); border: none;
-      background: var(--accent); color: var(--on-accent);
+      border-radius: var(--radius-pill); border: 1px solid var(--action-line);
+      background: var(--action-bg); color: var(--action-ink);
       font-size: 15px; font-weight: 700; cursor: pointer;
       font-family: inherit; transition: all 0.13s;
       -webkit-tap-highlight-color: transparent;
     }
-    .schedule-btn:not(:disabled):hover { background: var(--accent-hover); }
+    .schedule-btn:not(:disabled):hover { background: var(--action-hover); }
     .schedule-btn:disabled { opacity: 0.4; cursor: default; }
     .schedule-btn:not(:disabled):active { transform: scale(0.97); }
 
@@ -758,8 +759,8 @@
       -webkit-tap-highlight-color: transparent; transition: all 0.13s;
     }
     .detail-btn:active { transform: scale(0.97); }
-    .detail-btn.save { background: var(--accent); color: var(--on-accent); }
-    .detail-btn.post-now { background: var(--green); color: var(--on-accent); }
+    .detail-btn.save { border: 1px solid var(--action-line); background: var(--action-bg); color: var(--action-ink); }
+    .detail-btn.post-now { border: 1px solid var(--green); background: rgba(42,159,134,0.08); color: var(--green); }
     .detail-btn.mark-posted { background: rgba(50,215,75,0.15); color: var(--green); border: 1.5px solid rgba(50,215,75,0.3); }
     .detail-btn.cancel-post { background: var(--surface2); color: var(--text-dim); border: 1.5px solid var(--border); }
     .detail-btn.delete { background: rgba(255,69,58,0.12); color: var(--red); border: 1.5px solid rgba(255,69,58,0.2); }

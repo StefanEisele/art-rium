@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0e1013">
+<meta name="theme-color" content="#0d1113" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e6e1d8" media="(prefers-color-scheme: light)">
 <title>Struktur</title>
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="/shared/shared.css">
@@ -64,14 +65,14 @@
 
   /* ── Primary action ── */
   #gen-btn {
-    width: 100%; background: var(--accent); color: var(--on-accent);
+    width: 100%; background: var(--action-bg); color: var(--action-ink);
     font-size: 17px; font-weight: 700; padding: 16px;
-    border: none; border-radius: var(--radius-pill); cursor: pointer;
+    border: 1px solid var(--action-line); border-radius: var(--radius-pill); cursor: pointer;
     font-family: inherit; transition: background 0.15s, transform 0.1s;
     -webkit-tap-highlight-color: transparent;
   }
-  #gen-btn:not(:disabled):hover { background: var(--accent-hover); }
-  #gen-btn:active:not(:disabled) { background: var(--accent-tap); transform: scale(0.985); }
+  #gen-btn:not(:disabled):hover { background: var(--action-hover); }
+  #gen-btn:active:not(:disabled) { background: var(--action-hover); transform: scale(0.985); }
   #gen-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
   /* ── Track slots ─────────────────────────────────────────────────────── */
@@ -84,9 +85,9 @@
   #review-actions.show { display: flex; }
   #review-actions button { flex: 1; }
   #review-finish {
-    padding: 10px 14px; border-radius: 8px; border: none; cursor: pointer;
+    padding: 10px 14px; border-radius: 8px; border: 1px solid var(--action-line); cursor: pointer;
     font-family: inherit; font-size: 13px; font-weight: 700;
-    background: var(--accent); color: var(--on-accent);
+    background: var(--action-bg); color: var(--action-ink);
   }
   #review-actions button:disabled { opacity: .45; cursor: default; }
   .prompt-imports { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }

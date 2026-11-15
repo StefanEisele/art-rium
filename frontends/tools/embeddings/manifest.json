@@ -5,8 +5,8 @@
   "start_url": "/tools/embeddings/",
   "scope": "/tools/embeddings/",
   "display": "standalone",
-  "background_color": "#111111",
-  "theme_color": "#111111",
+  "background_color": "#111518",
+  "theme_color": "#111518",
   "orientation": "portrait-primary",
   "icons": [
     {

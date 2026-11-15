@@ -5,8 +5,8 @@
   "start_url": "/tools/gallery/",
   "scope": "/tools/gallery/",
   "display": "standalone",
-  "background_color": "#111111",
-  "theme_color": "#111111",
+  "background_color": "#111518",
+  "theme_color": "#111518",
   "orientation": "portrait-primary",
   "icons": [
     {

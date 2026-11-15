@@ -41,9 +41,13 @@ MODEL = "MiniMax-H3"
 # so a short clip that is already done is not held back by a fixed wait.
 POLL_BACKOFF = (5, 10, 15)
 POLL_INTERVAL_MAX = 15
-# Past this a task is treated as lost and its reservation is released. Generous:
-# a 15 s 2K clip can legitimately take several minutes plus queue time.
+# Past this, a task MiniMax cannot report on (polls keep erroring) is treated as
+# lost and its reservation is released. Counted from submission, not creation.
 TASK_TIMEOUT_SECONDS = 20 * 60
+# A task MiniMax still reports as queued/running is alive and will be billed, so
+# it is waited for far longer. Measured 2026-10-26: under load, 2K tasks were
+# still "running" 40+ minutes after submission and then succeeded.
+TASK_ALIVE_TIMEOUT_SECONDS = 3 * 60 * 60
 
 Status = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 TERMINAL = ("succeeded", "failed", "cancelled")

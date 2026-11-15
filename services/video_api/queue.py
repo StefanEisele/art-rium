@@ -35,6 +35,7 @@ from core.video_thumb import (
 )
 from services.video_api import budget
 from services.video_api.backend import (
+    TASK_ALIVE_TIMEOUT_SECONDS,
     TASK_TIMEOUT_SECONDS,
     MiniMaxBackend,
     VideoBackend,
@@ -233,7 +234,8 @@ class CloudVideoQueue:
             await budget.mark_submitted(db, entry.id, task_id)
 
         _pending_requests.pop(video_id, None)
-        _poll_state[video_id] = {"attempt": 0, "next_at": datetime.now(timezone.utc)}
+        submitted_at = datetime.now(timezone.utc)
+        _poll_state[video_id] = {"attempt": 0, "next_at": submitted_at, "submitted_at": submitted_at}
         logger.info("Cloud job %s submitted as task %s", video_id, task_id)
 
     async def _poll_in_flight(self) -> None:
@@ -261,26 +263,42 @@ class CloudVideoQueue:
         state["attempt"] += 1
         state["next_at"] = now + timedelta(seconds=poll_delay(state["attempt"]))
 
-        if created_at.tzinfo is None:
-            created_at = created_at.replace(tzinfo=timezone.utc)
-        if now - created_at > timedelta(seconds=TASK_TIMEOUT_SECONDS):
-            await self._finish_failed(
-                video_id, f"MiniMax task {task_id} did not finish within 20 minutes",
-            )
-            return
+        # The clock starts at submission. Counting from the row's creation charged
+        # local queue time against the deadline: with 19 jobs behind a cap of 2,
+        # the late ones timed out minutes after MiniMax got them — and every
+        # timeout freed a slot that submitted the next doomed job. After a restart
+        # the submission time is gone and creation time is the safe stand-in.
+        started = state.get("submitted_at")
+        if started is None:
+            started = created_at if created_at.tzinfo else created_at.replace(tzinfo=timezone.utc)
+        age = now - started
 
         try:
             task = await self.backend.poll(task_id)
         except VideoBackendError as exc:
-            if exc.retryable:
-                return          # transient — the next tick tries again
-            await self._finish_failed(video_id, str(exc))
+            if not exc.retryable:
+                await self._finish_failed(video_id, str(exc))
+            elif age > timedelta(seconds=TASK_TIMEOUT_SECONDS):
+                # MiniMax answers an unknown task with a retryable 500, so a
+                # task it cannot report on for this long is lost, not slow.
+                await self._finish_failed(
+                    video_id, f"MiniMax task {task_id} could not be found for "
+                    f"{TASK_TIMEOUT_SECONDS // 60} minutes: {exc}",
+                )
             return
         except (httpx.HTTPError, OSError) as exc:
             logger.warning("Poll of task %s failed transiently: %s", task_id, exc)
             return
 
         if not task.done:
+            # Queued or running means alive and billed — no cancel exists. Give
+            # up only very late, and then keep the money booked.
+            if age > timedelta(seconds=TASK_ALIVE_TIMEOUT_SECONDS):
+                await self._finish_failed(
+                    video_id, f"MiniMax task {task_id} was still {task.status} after "
+                    f"{TASK_ALIVE_TIMEOUT_SECONDS // 3600} hours; it is billed regardless",
+                    billed=True,
+                )
             return
         if task.status == "succeeded" and task.output_url:
             await self._finish_succeeded(video_id, task)
@@ -345,17 +363,19 @@ class CloudVideoQueue:
                 )
 
     async def _finish_failed(self, video_id: uuid.UUID, message: str, *, billed: bool = False) -> None:
-        """A task that ended badly. `billed=False` means the money comes back."""
+        """A task that ended badly. `billed=False` means the money comes back;
+        `billed=True` settles the reservation as booked, since MiniMax charges it."""
         await self._mark_failed_row(video_id, message)
-        if not billed:
-            async with AsyncSessionLocal() as db:
-                entry = (await db.execute(
-                    select(LedgerEntry).where(
-                        LedgerEntry.video_id == video_id, LedgerEntry.state == "reserved",
-                    ).order_by(LedgerEntry.created_at.desc()).limit(1)
-                )).scalar_one_or_none()
-                if entry:
-                    await budget.release(db, entry.id, note=message)
+        async with AsyncSessionLocal() as db:
+            entry = (await db.execute(
+                select(LedgerEntry).where(
+                    LedgerEntry.video_id == video_id, LedgerEntry.state == "reserved",
+                ).order_by(LedgerEntry.created_at.desc()).limit(1)
+            )).scalar_one_or_none()
+            if entry and billed:
+                await budget.settle(db, entry.id)
+            elif entry:
+                await budget.release(db, entry.id, note=message)
         _poll_state.pop(video_id, None)
         logger.warning("Cloud job %s failed: %s", video_id, message)
 

@@ -77,6 +77,28 @@ async def post_workflow(
     return pid
 
 
+def describe_failure(messages: list) -> str:
+    """One readable line for a failed ComfyUI prompt.
+
+    The history's `execution_error` message carries the node's whole input
+    set (`current_inputs`) — for an image node that is the stringified
+    tensor of every frame, and joining the raw messages put megabytes of it
+    into the log, the progress text and `videos.error` (2026-10-14, a MiDaS
+    KeyError arrived as a screen-filling tensor dump). Only the node and the
+    exception are worth showing; the full traceback stays in ComfyUI's log.
+    """
+    for m in messages or []:
+        if isinstance(m, (list, tuple)) and len(m) > 1 and m[0] == "execution_error":
+            d = m[1] if isinstance(m[1], dict) else {}
+            where = d.get("node_type") or "?"
+            if d.get("node_id"):
+                where += f" ({d['node_id']})"
+            what = str(d.get("exception_message") or "").strip() or "?"
+            return f"{where}: {d.get('exception_type') or 'Error'}: {what}"[:500]
+    kinds = [m[0] for m in messages or [] if isinstance(m, (list, tuple)) and m]
+    return "no execution_error message" + (f" (got: {', '.join(map(str, kinds))})" if kinds else "")
+
+
 async def poll_history(
     client: httpx.AsyncClient,
     prompt_id: str,
@@ -111,12 +133,12 @@ async def poll_history(
                     isinstance(m, (list, tuple)) and m and m[0] == "execution_error"
                     for m in status.get("messages", [])
                 ):
-                    msgs = [str(m) for m in status.get("messages", [])]
-                    raise RuntimeError(f"ComfyUI job failed: {' | '.join(msgs)}")
+                    raise RuntimeError(
+                        f"ComfyUI job failed: {describe_failure(status.get('messages', []))}")
                 if status.get("completed"):
                     if status_str != "success":
-                        msgs = [str(m) for m in status.get("messages", [])]
-                        raise RuntimeError(f"ComfyUI job failed: {' | '.join(msgs)}")
+                        raise RuntimeError(
+                            f"ComfyUI job failed: {describe_failure(status.get('messages', []))}")
                     return entry.get("outputs", {})
         except httpx.RequestError as e:
             misses += 1

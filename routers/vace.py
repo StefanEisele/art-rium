@@ -1653,11 +1653,31 @@ async def _run_lcm_hires(video_id: uuid.UUID, plan: dict) -> None:
 
     except Exception as exc:
         logger.exception("AnimateLCM hires pass %s failed", video_id)
-        await _fail_lcm(video_id, key, exc)
+        # The base render, its plan and the preview are all still on disk, so
+        # the decision that was made in review is still makeable. Failing the
+        # row would strand them: `finish` only accepts status `review`, and a
+        # ComfyUI-side fault (2026-10-14: a custom-node shim crashing MiDaS)
+        # would cost the whole base pass to retry. Park it again instead.
+        if _lcm_base_path(video_id).is_file() and _lcm_plan_path(video_id).is_file():
+            await _return_to_review(video_id, key, exc)
+        else:
+            await _fail_lcm(video_id, key, exc)
     finally:
         _unstage(staged)
         if _progress.get(key, {}).get("phase") == "done":
             _progress.pop(key, None)
+
+
+async def _return_to_review(video_id: uuid.UUID, key: str, exc: Exception) -> None:
+    """A finishing pass that failed with its inputs intact: back to review,
+    with the reason kept on the row, so it can be finished again."""
+    async with AsyncSessionLocal() as db:
+        video = await db.get(Video, video_id)
+        if video:
+            video.status = "review"
+            video.error = f"Detailpass fehlgeschlagen — {type(exc).__name__}: {exc}"[:2000]
+            await db.commit()
+    _set_progress(key, "failed", f"Detailpass fehlgeschlagen, Vorschau bleibt: {exc}", 0)
 
 
 async def _get_review_job(video_id: uuid.UUID, db: AsyncSession) -> Video:

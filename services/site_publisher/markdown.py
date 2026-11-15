@@ -15,7 +15,6 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from core.config import settings
 from core.models import Video
 from services.wordpress.gutenberg import (
     _METADATA_LABELS,
@@ -29,10 +28,9 @@ logger = logging.getLogger(__name__)
 
 _PARENT_TOKEN = "[PARENT_SERIES]"
 
-_FOOTER = {
-    "en": "Follow the development of this and other series on {insta} or explore further work at {site}",
-    "de": "Folgen Sie der Entwicklung dieser und anderer Serien auf {insta} oder entdecken Sie weitere Arbeiten auf {site}",
-}
+# No "Follow me on Instagram" footer: the site footer links Instagram on every
+# page, and the old one addressed the reader ("Folgen Sie …"), which the house
+# style rules out for works and essays.
 
 _INLINE_SPECIAL = re.compile(r"([\\`*_\[\]<>&~])")
 
@@ -113,14 +111,6 @@ def metadata_list(metadata: dict[str, str], lang: str, singulart_url: str | None
     return "\n".join(lines)
 
 
-def footer(lang: str) -> str:
-    site_label = re.sub(r"^https?://", "", settings.artist_website_url or "").rstrip("/")
-    return "*" + _FOOTER[lang].format(
-        insta=link("Instagram", settings.artist_instagram_url),
-        site=link(site_label, settings.artist_website_url),
-    ) + "*"
-
-
 class _Body:
     """Collects Markdown blocks and places the videos the model asked for."""
 
@@ -165,8 +155,6 @@ class _Body:
         if metadata:
             self.raw("---")
             self.raw(metadata)
-        self.raw("---")
-        self.raw(footer(lang))
         return "\n\n".join(self._blocks) + "\n"
 
 

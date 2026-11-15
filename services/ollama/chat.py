@@ -7,6 +7,7 @@ import asyncio
 import base64
 import json
 import logging
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable
@@ -69,6 +70,63 @@ def _strip_json_fences(content: str) -> str:
     return s
 
 
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.S)
+
+
+async def chat_text(
+    *,
+    model: str,
+    user_text: str,
+    system: str | None = None,
+    jpgs: list[bytes] | None = None,
+    options: dict[str, Any] | None = None,
+    keep_alive: str | None = None,
+    think: bool | None = None,
+    timeout: float,
+    label: str,
+) -> str:
+    """POST to Ollama /api/chat without a format constraint and return the text.
+
+    For prose: a JSON constraint makes local models write worse sentences and
+    forces every quotation mark through escaping. Thinking, if the model emits
+    it inline, is stripped.
+
+    Raises RuntimeError on an Ollama-side error or empty content,
+    httpx.HTTPError on network/timeout failures.
+    """
+    messages: list[dict[str, Any]] = []
+    if system is not None:
+        messages.append({"role": "system", "content": system})
+    user_msg: dict[str, Any] = {"role": "user", "content": user_text}
+    if jpgs:
+        user_msg["images"] = _b64_jpgs(jpgs)
+    messages.append(user_msg)
+
+    payload: dict[str, Any] = {
+        "model":    model,
+        "messages": messages,
+        "stream":   False,
+        "options":  {"num_ctx": DEFAULT_NUM_CTX, **(options or {})},
+    }
+    if keep_alive is not None:
+        payload["keep_alive"] = keep_alive
+    if think is not None:
+        payload["think"] = think
+
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        r = await client.post(f"{settings.ollama_host}/api/chat", json=payload)
+        if r.status_code >= 400:
+            logger.error("%s: Ollama returned HTTP %d — body: %s", label, r.status_code, (r.text or "")[:1000] or "(empty)")
+            r.raise_for_status()
+        data = r.json()
+    if "error" in data:
+        raise RuntimeError(f"{label}: Ollama error: {data['error']}")
+    content = _THINK_BLOCK.sub("", data.get("message", {}).get("content", "") or "").strip()
+    if not content:
+        raise RuntimeError(f"{label}: Ollama returned empty content")
+    return content
+
+
 async def _chat_json(
     *,
     model: str,
@@ -82,9 +140,13 @@ async def _chat_json(
     label: str,
     salvage: Callable[[str], str] | None = None,
     max_attempts: int = 1,
+    schema: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     POST to Ollama /api/chat with format=json and return the parsed message.
+
+    With *schema*, the output is constrained to that JSON schema (Ollama
+    structured outputs) instead of free-form JSON.
 
     On JSONDecodeError, apply `salvage(content) -> repaired` (when given) and
     retry parsing. Up to `max_attempts` fresh model calls are made when content
@@ -106,7 +168,7 @@ async def _chat_json(
     payload: dict[str, Any] = {
         "model":    model,
         "messages": messages,
-        "format":   "json",
+        "format":   schema if schema is not None else "json",
         "stream":   False,
         "options":  {"num_ctx": DEFAULT_NUM_CTX, **(options or {})},
     }

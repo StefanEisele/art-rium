@@ -73,7 +73,7 @@ Diese acht Fehlerklassen sind die häufigsten. Geh den Text durch und fix sie:
    - *aktuell* ≠ *actually* → *eigentlich / tatsächlich*
    - *realisieren* ≠ *to realize* (verstehen) → *erkennen / begreifen*
    - *kontrollieren* ≠ *to control* (steuern) → *steuern / lenken*
-   - *konsequent* ≠ *consequently* → *folglich / daher*
+   - *konsequent* ≠ *consequently* → im Satz *deshalb / darum*; nie als Satzanfang *Folglich,*
    - *sensibel* ≠ *sensible* → *vernünftig / sinnvoll*
 
 7. **Substantivierte Adjektive / Farben großschreiben.**
@@ -115,13 +115,29 @@ wenn sie die englische Satzstellung 1:1 übernehmen. Repariere:
 
 ---
 
-## TRANSITIONS-DICHTE BEIBEHALTEN
+## STIL-REGELN (Schreib-Guide stefaneisele.com, Stand 2026-11-07)
 
-Falls der Entwurf bereits 30%+ Verbindungswörter erreicht (*aber, doch,
-dennoch, deshalb, weil, indem, sodass, während, obwohl, da, als,
-sobald, denn, also*) — **behalte dieses Niveau bei**. Deine
-Überarbeitung darf die Transitionen NICHT herausnehmen. Wenn ein Satz
-durch dein Editieren die Konjunktion verliert, baue sie wieder ein.
+Beim Überarbeiten gelten diese Regeln — wenn der Entwurf sie verletzt,
+reparierst du das mit:
+
+- **Kein Satz beginnt mit einem Bindewort-Adverb:** *Folglich, Darüber
+  hinaus, Zudem, Außerdem, Daher, Somit, Des Weiteren, Ferner,
+  Letztendlich, Insgesamt*. Streich es oder verbinde zwei Sätze mit
+  *weil / indem / aber*.
+- **„nicht X, sondern Y" höchstens einmal** im ganzen Artikel. Weitere
+  Vorkommen als schlichte Aussage umformulieren.
+- **Keine erklärte Symbolik:** *symbolisiert, steht für, verkörpert,
+  spiegelt wider, unterstreicht, lädt den Betrachter ein* → beschreiben,
+  was zu sehen ist.
+- **Kein Hype:** *beeindruckend, faszinierend, einzigartig, atemberaubend,
+  Reise* streichen.
+- **Satzlänge:** im Schnitt 12–16 Wörter, keiner über ~25. Nebensätze mit
+  *weil / indem / obwohl / während* sind willkommen, wo die Logik sie
+  braucht — es gibt keine Quote. Vier oder mehr sehr kurze Sätze
+  hintereinander: zwei davon verbinden.
+- **Anrede:** Labor durchgehend *du*, nie *Sie*. Aufsatz und Werk sprechen
+  den Leser nicht an. Nie *du* und *Sie* mischen.
+- **Ich statt „der Künstler" / „Stefan Eisele".**
 
 ---
 

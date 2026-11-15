@@ -83,14 +83,14 @@ def test_gallery_is_one_paragraph_without_brackets_in_alt():
     assert text == "![one two](./images/a.jpg)\n![three](./images/b.jpg)"
 
 
-def test_essay_places_video_splits_galleries_and_ends_with_footer():
+def test_essay_places_video_splits_galleries_and_has_no_footer():
     out = md.render_essay(_essay_slots(), "en", PICS, [_video("https://youtu.be/abcdefghijk")])
     assert r"\*stars\*" in out and r"\<tags\>" in out
     assert "\n\nhttps://youtu.be/abcdefghijk\n\n" in out
     assert "[VIDEO_1]" not in out
     assert out.index("p-1.jpg") < out.index("## One") < out.index("p-3.jpg")
-    assert out.rstrip().endswith("*")
-    assert "[Instagram](<https://www.instagram.com/x/>)" in out
+    # The site footer links Instagram; the old "Folgen Sie …" line addressed the reader.
+    assert "Instagram" not in out and out.rstrip().endswith("The end.")
 
 
 def test_video_token_without_video_is_dropped():
@@ -165,11 +165,11 @@ def test_write_post_creates_a_draft_folder(site):
     folder = site / "src/content/posts/essays/on-rust-light"
     assert (folder / "images/on-rust-light-01.png").read_bytes() == b"png"
     text = (folder / "de.md").read_text(encoding="utf-8")
-    assert 'slug: "uber-rost-licht-de"' in text
+    assert 'slug: "ueber-rost-licht"' in text
     assert "draft: true" in text
     assert 'cover: "./images/on-rust-light-01.png"' in text
-    assert post["urls"]["en"] == "https://www.stefaneisele.com/essays/on-rust-light-en/"
-    assert post["urls"]["de"] == "https://www.stefaneisele.com/de/aufsaetze/uber-rost-licht-de/"
+    assert post["urls"]["en"] == "https://www.stefaneisele.com/essays/on-rust-light/"
+    assert post["urls"]["de"] == "https://www.stefaneisele.com/de/aufsaetze/ueber-rost-licht/"
 
 
 def test_a_second_post_with_the_same_title_gets_its_own_folder_and_slug(site):
@@ -177,7 +177,40 @@ def test_a_second_post_with_the_same_title_gets_its_own_folder_and_slug(site):
     second = _write()
     assert second["key"] == "on-rust-light-2"
     assert first["urls"]["en"] != second["urls"]["en"]
-    assert second["urls"]["en"].endswith("/on-rust-light-en-2/")
+    assert second["urls"]["en"].endswith("/on-rust-light-2/")
+
+
+def test_work_is_named_after_the_series_and_carries_alt_texts_per_language(site):
+    (site / "src/content/posts/works").mkdir(parents=True)
+    work = {**_work_slots(), "title": "Alteration: surreal AI art", "display_title": "Alteration",
+            "excerpt": "Six images.", "alts": ["A man in plastic film"], "review": ["[2] hype: unique"]}
+    post = publisher.write_post(
+        mode="work",
+        bodies={"en": work, "de": {**work, "title": "Alteration: surreale KI-Kunst", "alts": ["Ein Mann in Folie"]}},
+        languages=("en", "de"),
+        images=[SimpleNamespace(wp_alt_text="old alt")],
+        group_id=uuid.uuid4(),
+        series_name="Alteration",
+    )
+    assert post["urls"]["en"].endswith("/works/alteration/")
+    assert post["urls"]["de"].endswith("/de/werke/alteration/")
+    folder = site / "src/content/posts/works/alteration"
+    de = (folder / "de.md").read_text(encoding="utf-8")
+    assert 'coverAlt: "Ein Mann in Folie"' in de and "![Ein Mann in Folie](./images/alteration-01.png)" in de
+    assert 'displayTitle: "Alteration"' in de and 'title: "Alteration: surreale KI-Kunst"' in de
+    assert '  - "[2] hype: unique"' in (folder / "en.md").read_text(encoding="utf-8")
+
+
+async def test_publish_refuses_open_todo_questions(site, monkeypatch):
+    slots = _essay_slots()
+    slots["closing"] = "Why this one? [TODO: reason for the choice]"
+    _write(slots=slots)
+    deploy = AsyncMock()
+    monkeypatch.setattr(publisher, "deploy_site", deploy)
+    with pytest.raises(ValueError, match="TODO"):
+        await publisher.publish_post(AsyncMock(), "essays", "on-rust-light")
+    deploy.assert_not_awaited()
+    assert "draft: true" in (site / "src/content/posts/essays/on-rust-light/en.md").read_text(encoding="utf-8")
 
 
 def test_failed_write_leaves_nothing_behind(site, monkeypatch):
@@ -225,3 +258,117 @@ async def test_publish_refuses_posts_this_tool_did_not_write(site):
     (private / "en.md").write_text('---\ntitle: "Guide"\ndraft: true\n---\n', encoding="utf-8")
     with pytest.raises(ValueError):
         await publisher.publish_post(AsyncMock(), "essays", "private-guide")
+
+
+async def test_delete_draft_moves_the_folder_away_and_drops_the_rows(site, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "storage_dir", tmp_path / "storage")
+    _write()
+    db = AsyncMock()
+    moved = await publisher.delete_draft(db, "essays", "on-rust-light")
+    assert not (site / "src/content/posts/essays/on-rust-light").exists()
+    assert (moved / "en.md").is_file() and (moved / "images").is_dir()
+    assert moved.parent == tmp_path / "storage" / "deleted_drafts"
+    db.execute.assert_awaited_once()
+    db.commit.assert_awaited_once()
+    assert publisher.list_drafts() == []
+
+
+async def test_delete_draft_refuses_live_posts(site, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "storage_dir", tmp_path / "storage")
+    _write()
+    publisher._set_draft(publisher._post_files("essays", "on-rust-light"), False)
+    with pytest.raises(ValueError, match="live"):
+        await publisher.delete_draft(AsyncMock(), "essays", "on-rust-light")
+    assert (site / "src/content/posts/essays/on-rust-light/en.md").is_file()
+
+
+async def test_delete_draft_refuses_posts_this_tool_did_not_write(site, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "storage_dir", tmp_path / "storage")
+    private = site / "src/content/posts/essays/private-guide"
+    private.mkdir()
+    (private / "en.md").write_text('---\ntitle: "Guide"\ndraft: true\n---\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="not written"):
+        await publisher.delete_draft(AsyncMock(), "essays", "private-guide")
+    assert (private / "en.md").is_file()
+    with pytest.raises(FileNotFoundError):
+        await publisher.delete_draft(AsyncMock(), "essays", "nothing-here")
+
+
+# ── Editing a draft ──────────────────────────────────────────────────────────
+
+def _todo_post(site):
+    slots = _essay_slots()
+    slots["closing"] = "Why this one? [TODO: reason for the choice]"
+    _write(slots=slots)
+    return site / "src/content/posts/essays/on-rust-light"
+
+
+def test_read_draft_returns_fields_review_and_body(site):
+    folder = _todo_post(site)
+    draft = publisher.read_draft("essays", "on-rust-light")
+    en = draft["languages"]["en"]
+    assert en["fields"]["title"] == "On Rust & Light"
+    assert en["fields"]["seoDescription"] == "Meta text."
+    assert en["review"] == []
+    assert r"\[TODO: reason for the choice\]" in en["body"]
+    assert not en["body"].startswith("\n")
+    assert draft["languages"]["de"]["fields"]["title"] == "Über Rost & Licht"
+    assert draft["version"]
+    assert publisher.list_drafts()[0]["todos"] == 2   # one per language
+    assert (folder / "en.md").exists()
+
+
+async def test_save_draft_answers_a_todo_and_keeps_the_rest_of_the_frontmatter(site):
+    folder = _todo_post(site)
+    before = (folder / "en.md").read_text(encoding="utf-8")
+    draft = publisher.read_draft("essays", "on-rust-light")
+    body = draft["languages"]["en"]["body"].replace(r"\[TODO: reason for the choice\]", "Because rust holds light.")
+    saved = await publisher.save_draft("essays", "on-rust-light", draft["version"], {
+        "en": {"fields": {"title": "On Rust and Light", "excerpt": "New\nexcerpt "}, "review": ["[2] hype: unique"], "body": body},
+    })
+    text = (folder / "en.md").read_text(encoding="utf-8")
+    assert "[TODO:" not in text and "Because rust holds light." in text
+    assert 'title: "On Rust and Light"' in text and 'excerpt: "New excerpt"' in text
+    assert 'artRiumReview:\n  - "[2] hype: unique"\n---\n\n' in text
+    for line in before.split("\n---\n")[0].split("\n"):      # untouched frontmatter lines survive
+        if line.startswith(("slug:", "draft:", "cover:", "artRiumGroup:", "  - \"rust\"")):
+            assert line in text
+    assert saved["version"] != draft["version"]
+    assert "[TODO:" in (folder / "de.md").read_text(encoding="utf-8")   # DE not sent, not touched
+
+
+async def test_save_draft_can_clear_the_review_and_empty_optional_fields(site):
+    folder = _todo_post(site)
+    draft = publisher.read_draft("essays", "on-rust-light")
+    await publisher.save_draft("essays", "on-rust-light", draft["version"], {"en": {"review": ["a"]}})
+    draft = publisher.read_draft("essays", "on-rust-light")
+    assert draft["languages"]["en"]["review"] == ["a"]
+    await publisher.save_draft("essays", "on-rust-light", draft["version"], {"en": {"review": [], "fields": {"focusKeyword": ""}}})
+    text = (folder / "en.md").read_text(encoding="utf-8")
+    assert "artRiumReview" not in text and "focusKeyword" not in text
+    assert publisher.read_draft("essays", "on-rust-light")["languages"]["en"]["body"] == draft["languages"]["en"]["body"]
+
+
+async def test_save_draft_refuses_when_the_file_changed_meanwhile(site):
+    folder = _todo_post(site)
+    draft = publisher.read_draft("essays", "on-rust-light")
+    path = folder / "en.md"
+    path.write_text(path.read_text(encoding="utf-8") + "\nEdited in VS Code.\n", encoding="utf-8")
+    with pytest.raises(publisher.DraftChanged):
+        await publisher.save_draft("essays", "on-rust-light", draft["version"], {"en": {"body": "x"}})
+    assert "Edited in VS Code." in path.read_text(encoding="utf-8")
+
+
+async def test_save_draft_refuses_live_posts_empty_titles_and_foreign_posts(site, monkeypatch):
+    _todo_post(site)
+    draft = publisher.read_draft("essays", "on-rust-light")
+    with pytest.raises(ValueError, match="title"):
+        await publisher.save_draft("essays", "on-rust-light", draft["version"], {"en": {"fields": {"title": " "}}})
+    publisher._set_draft(publisher._post_files("essays", "on-rust-light"), False)
+    with pytest.raises(ValueError, match="live"):
+        publisher.read_draft("essays", "on-rust-light")
+    private = site / "src/content/posts/essays/private-guide"
+    private.mkdir()
+    (private / "en.md").write_text('---\ntitle: "Guide"\ndraft: true\n---\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="not written by this tool"):
+        publisher.read_draft("essays", "private-guide")

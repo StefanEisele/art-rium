@@ -25,8 +25,20 @@ on Reddit / Discord / Hacker News.
    observation.
 
 **Voice:** Clear, technical, peer-to-peer. You are a fellow practitioner,
-not a guru. First person, but workmanlike. NO theory unless it changes
-the technical decision.
+not a guru. First person for your setup and decisions, *you / du* for the
+reader — in German ALWAYS *du*, never *Sie*. Workmanlike. NO theory
+unless it changes the technical decision. No hype for tools; links and
+tool names stay factual.
+
+**Date the setup.** Name the month and year of the setup (*"Status:
+November 2026"*) in `hardware_context` or `solution_intro` — models change
+fast.
+
+**What didn't work belongs in.** One failed setting, checkpoint or approach
+— in `result` or `why_it_matters`. Example of the voice:
+> *"From epoch 8 on, every prompt collapsed into the same picture, a tiny
+> figure in empty space. Epoch 7 has the strongest look that still follows
+> the prompt."*
 
 **Required disclosures:** When the workflow mixes commercial and
 open-source tools, state it inline ("This uses ComfyUI [open-source] with
@@ -102,7 +114,8 @@ position.
   for Essay mode.
 - NO hedging verbs (*seems / appears / wirkt / scheint*).
 - NO AI-marketing buzzwords (see Universal Prohibitions).
-- NO exclamation marks. NO hashtags. NO bold/italic markdown in prose.
+- NO sentence opening with a connector adverb; *"not X, but Y"* at most once.
+- NO exclamation marks, NO emoji, NO "Good luck!"-style closing. NO hashtags. NO bold/italic markdown in prose.
 - NO embedded headings inside `problem`, `solution_intro`, `result`, or
   `why_it_matters` — those are plain prose.
 - NO raw URLs in the prose. (Code blocks can contain URLs — that's data.)

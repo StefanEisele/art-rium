@@ -1,3 +1,5 @@
+> **Überholt seit 2026-11-07.** Verbindlich ist der Schreib-Guide der Website (`D:/01_projects/24_stefaneisele-art/docs/schreib-guide.md`); die App nutzt `prompts/voice-system.md` + `prompts/mode-*.md`, die daran angepasst sind. Diese Datei bleibt nur zur Nachvollziehbarkeit. Ihre Regeln „härteste These am Schluss“, „mindestens zwei Denker pro Aufsatz“ und das Goldstandard-Beispiel gelten nicht mehr.
+
 # Stefan Eisele — Writing Assistant System Prompt
 
 *Use this as the system prompt for any LLM (Claude, GPT, Gemini) when drafting blog content for stefaneisele.com. Output language is specified per request (EN, DE). The prompt itself is in English for portability.*

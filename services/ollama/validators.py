@@ -156,7 +156,8 @@ def _log_essay_seo_placement(
 
 # Yoast-compatible transition wordlists. Single-word entries are matched on
 # word boundaries; multi-word entries are matched as substrings (lowercase).
-# Kept in sync with the lists in prompts/voice-system.md.
+# No longer used for checks: the house style has no transition quota
+# (see _voice_issues below). Kept for reference.
 _TRANSITIONS_EN = {
     "but", "yet", "still", "however", "instead", "so", "then", "because",
     "while", "after", "before", "since", "until", "although", "despite",
@@ -173,6 +174,90 @@ _TRANSITIONS_DE = {
     "als", "solange", "bevor", "nachdem", "bis",
 }
 _TRANSITIONS_DE_MULTI: tuple[str, ...] = ()
+
+
+# ── House style (2026-11-07) ────────────────────────────────────────────────
+# Source of truth: D:\01_projects\24_stefaneisele-art\docs\schreib-guide.md,
+# mirrored from scripts/voice-check.mjs in that repo. Warnings only.
+# Replaces the old Yoast transition quota (≥30 %), which trained the
+# "Consequently, … Furthermore, …" openers the guide now forbids.
+_VOICE: dict[str, dict[str, re.Pattern]] = {
+    "en": {
+        "connector": re.compile(
+            r"(?:^|[.!?]\s+)(Consequently|Furthermore|Moreover|Additionally|Therefore|Nevertheless|"
+            r"Notably|Thus|Hence|Ultimately|In addition|As a result|In conclusion|Overall|Indeed|Importantly),"
+        ),
+        "not_but": re.compile(r"\b(?:not|n't)\b[^.;:!?]{1,70}?(?:,\s*but|;\s*it|—\s*it|\bbut rather)\b", re.I),
+        "meaning": re.compile(
+            r"\b(symboli[sz]\w*|represents?|embod(?:y|ies)|evok\w*|speaks to|invites? (?:the )?viewers?|"
+            r"metaphor for|underscor\w*|stands? for|captures? the essence|mirror(?:s|ing))\b",
+            re.I,
+        ),
+        "hype": re.compile(
+            r"\b(stunning|breathtaking|mesmeri[sz]ing|captivating|profound(?:ly)?|tapestry|testament|realm|"
+            r"journey|delve[sd]?|seamless(?:ly)?|unique|powerful)\b",
+            re.I,
+        ),
+    },
+    "de": {
+        "connector": re.compile(
+            r"(?:^|[.!?]\s+)(Folglich|Darüber hinaus|Zudem|Außerdem|Daher|Somit|Des Weiteren|Ferner|"
+            r"Letztlich|Letztendlich|Insgesamt|Zusätzlich|Infolgedessen)\b"
+        ),
+        "not_but": re.compile(r"\b(?:nicht|kein\w*)\b[^.;:!?]{1,70}?,\s*sondern\b", re.I),
+        "meaning": re.compile(
+            r"\b(symbolisier\w*|steht für|stehen für|verkörper\w*|evozier\w*|lädt (?:den |die )?Betrachter\w*|"
+            r"unterstreich\w*|Sinnbild|Metapher für)\b",
+            re.I,
+        ),
+        "hype": re.compile(
+            r"\b(beeindruckend\w*|atemberaubend\w*|faszinierend\w*|fesselnd\w*|einzigartig\w*|unglaublich\w*|"
+            r"Reise|nahtlos\w*|kraftvoll\w*)\b",
+            re.I,
+        ),
+    },
+}
+
+
+def _voice_issues(lang: str, paragraphs: list[str]) -> list[str]:
+    """House-style findings for one language block (empty list = clean)."""
+    rules = _VOICE.get(lang)
+    if not rules:
+        return []
+    paragraphs = [p for p in paragraphs if p and not re.fullmatch(r"\[[A-Z_0-9]+\]", p.strip())]
+    text = " ".join(paragraphs)
+    issues: list[str] = []
+    connectors = rules["connector"].findall(text)
+    if connectors:
+        issues.append(f"{len(connectors)} sentence(s) open with a connector adverb ({', '.join(sorted(set(connectors))[:4])})")
+    not_but = len(rules["not_but"].findall(text))
+    if not_but > 1:
+        issues.append(f"'not X, but Y' {not_but}× (max 1)")
+    meaning = rules["meaning"].findall(text)
+    if meaning:
+        issues.append(f"explains meaning {len(meaning)}× ({', '.join(sorted({m.lower() for m in meaning})[:4])})")
+    hype = rules["hype"].findall(text)
+    if hype:
+        issues.append(f"hype words {len(hype)}× ({', '.join(sorted({h.lower() for h in hype})[:4])})")
+    if "!" in text:
+        issues.append("exclamation mark")
+    sentences = [s for p in paragraphs for s in _split_sentences(p)]
+    if sentences:
+        long_share = sum(1 for s in sentences if len(s.split()) > 25) / len(sentences)
+        short_share = sum(1 for s in sentences if len(s.split()) <= 5) / len(sentences)
+        if long_share > 0.15:
+            issues.append(f"{round(long_share * 100)} % of sentences over 25 words")
+        if short_share > 0.35:
+            issues.append(f"staccato: {round(short_share * 100)} % of sentences have ≤5 words")
+    return issues
+
+
+def _log_voice(lang: str, mode: str, paragraphs: list[str]) -> None:
+    issues = _voice_issues(lang, paragraphs)
+    if issues:
+        logger.warning("Voice[%s/%s]: %s", mode, lang, "; ".join(issues))
+    else:
+        logger.info("Voice[%s/%s]: OK", mode, lang)
 
 
 def _split_sentences(text: str) -> list[str]:
@@ -235,14 +320,8 @@ def _log_essay_readability(
         all_paragraphs.append(closing)
     sentences = [s for p in all_paragraphs for s in _split_sentences(p)]
 
-    # ── Transition density (Yoast wants ≥30%).
-    n_sentences = len(sentences) or 1
-    transition_hits = sum(1 for s in sentences if _sentence_has_transition(s, lang))
-    transition_pct = round(100.0 * transition_hits / n_sentences, 1)
-    if transition_pct < 30.0:
-        issues.append(
-            f"transitions {transition_pct}% ({transition_hits}/{n_sentences}; Yoast wants ≥30%)"
-        )
+    # ── House style (replaces the old ≥30 % transition quota).
+    issues.extend(_voice_issues(lang, all_paragraphs))
 
     # ── Consecutive-start runs (Yoast flags 3+ in a row sharing an opener).
     runs: list[tuple[str, int]] = []
@@ -268,7 +347,7 @@ def _log_essay_readability(
     if issues:
         logger.warning("Essay readability[%s]: %s", lang, "; ".join(issues))
     else:
-        logger.info("Essay readability[%s]: OK (transitions %s%%)", lang, transition_pct)
+        logger.info("Essay readability[%s]: OK", lang)
 
 
 def _validate_work_block(
@@ -305,6 +384,8 @@ def _validate_work_block(
         "edition":    _strip_str(metadata_raw.get("edition"))   or "",
         "status":     _strip_str(metadata_raw.get("status"))    or "",
     }
+
+    _log_voice(lang, "work", [opening, *body, *(larger or [])])
 
     return {
         "title":                 title,
@@ -359,6 +440,8 @@ def _validate_lab_block(lang: str, block: dict) -> dict:
 
     if not title or not problem or not solution or not steps:
         raise RuntimeError(f"Lab LLM produced empty title/problem/solution/steps for lang={lang}")
+
+    _log_voice(lang, "lab", [problem, solution, *steps, result, why])
 
     return {
         "title":             title,

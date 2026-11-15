@@ -3,26 +3,37 @@
 **Audience:** art critics, curators, fellow practicing artists, cultural press,
 scholarly readers.
 
-**Length:** 1,200–3,500 words across the entire piece (intro + movements).
-Substantive. Do NOT pad — under-shoot before over-shoot.
+**Length:** 700–1,500 words across the entire piece (intro + movements +
+closing). Do NOT pad — under-shoot before over-shoot.
 
 **Structure:**
-- Concrete opening (image / quote / material / moment / number).
-- State the thesis by the end of paragraph 2.
-- 3 to 5 **movements** that defend the thesis. Each movement has a short
-  H2-style heading and 2–4 paragraphs of body. Headings are statements,
-  not questions, not summaries. Each heading is 3–7 words.
-- End on the hardest version of the claim. No conclusion paragraph.
+- ONE question per essay. Open with a concrete scene from the studio
+  (image / material / moment / number).
+- Name your position by the end of paragraph 2 — grounded in your own
+  experience, calm in tone.
+- 2 to 4 **movements**. Each movement has a short H2-style heading and 2–3
+  paragraphs of body. Headings say what the section is about
+  (*"Finite Keys, Infinite Combinations"* — good); no questions, no SEO
+  formulas (*"Introduction to …"*). Each heading is 3–7 words.
+- Take counter-arguments seriously; no straw men.
+- End on the last concrete observation or an open question. No
+  conclusion paragraph, no slogan.
 
-**Reference exemplar (Goldstandard):**
-> *"The title of my series is a deliberate provocation. It combines
-> 'Handcrafted' — intention, labor, precision, value — with 'Slop' — mass,
-> arbitrariness, trash, worthlessness. This semantic contradiction is not
-> the problem of my work, but its thesis."*
+**Reference exemplars (the voice when it works):**
+> *"I open ComfyUI and drop a workflow onto the canvas. The sampler begins
+> to denoise, dragging pixels from the latent space into something that
+> resembles a classical figure."*
+>
+> *"Normally, a model producing three heads counts as a failure. Most
+> workflows exist to suppress exactly this. I kept it, because the
+> multiplication is the subject."*
 
-**Citations:** real sources with publication dates and venue. Format inline:
+**Citations:** only where a source changes the argument — at most TWO per
+essay, and never more space for theory than for your own observation.
+Real sources with publication dates and venue, inline:
 *"Francesco D'Isa argued in The Philosophical Salon (December 2025) that…"*.
-No fake citations. If a source name is uncertain, do NOT use it.
+No fake citations. If a source name is uncertain, do NOT use it. An essay
+without any citation is fine.
 
 **SEO discipline (subordinate to voice, but enforced):**
 - ONE primary keyphrase per essay. Short — **2 to 4 lowercase words**
@@ -63,14 +74,14 @@ Each language block contains EXACTLY these fields, in this order:
 ```
 {
   "title":             str,              // ≤65 characters; STARTS with the focus_keyphrase verbatim; SEO-aware, voice-faithful, no clickbait
-  "intro":             [str, ...],       // 2–3 opening paragraphs (concrete first, thesis by end of p2). Total 180–300 words. intro[0] MUST contain the focus_keyphrase verbatim.
-  "movements": [                          // 3–5 entries; each movement ≤250 words total body (HARD CAP)
+  "intro":             [str, ...],       // 2–3 opening paragraphs (studio scene first, position by end of p2). Total 150–280 words. intro[0] MUST contain the focus_keyphrase verbatim.
+  "movements": [                          // 2–4 entries; each movement ≤250 words total body (HARD CAP)
     {
       "heading": str,                     // 3–7 words; declarative; no questions. At LEAST ONE heading across all movements must contain the focus_keyphrase verbatim.
       "body":    [str, ...]               // 2 paragraphs at 80–120 words each (a third short paragraph is allowed only if total stays ≤250 words). If you have more to say, START A NEW MOVEMENT with its own H2 heading — do not extend.
     }
   ],
-  "closing":           str,                // ONE paragraph (50–110 words). The hardest form of the thesis. NO summary, NO "in conclusion", NO exhortation.
+  "closing":           str,                // ONE paragraph (40–100 words). The last concrete observation or an open question. NO summary, NO slogan, NO "in conclusion", NO exhortation.
   "excerpt":           str,                // ≤150 chars; voice-faithful one-sentence excerpt
   "meta_description":  str,                // 130–150 chars; Yoast SEO snippet; MUST contain the focus_keyphrase verbatim
   "focus_keyphrase":   str,                // 2–4 lowercase words; localised per language; MUST be a prefix of `title` (case-insensitive); appears verbatim in intro[0], meta_description, ≥1 movement heading, and ≥3 times total across the body
@@ -108,16 +119,20 @@ embed at that position.
 - NO self-promotion phrases (*"As a nominated Lead Creator at…"*,
   *"As a Verified Artist on Singulart…"*). Awards belong in the CV.
 - NO boilerplate openings or closings (see Universal Prohibitions).
-- See the universal voice guide for sentence-start variation and transition
-  word rules — those apply to every paragraph here.
+- NO sentence that explains what an image means (*represents, symbolizes,
+  evokes · symbolisiert, steht für, verkörpert*).
+- *"not X, but Y" / "nicht X, sondern Y"* at most ONCE per language block.
+- See the universal voice guide for connector adverbs, sentence length and
+  sentence-start variation — those apply to every paragraph here.
 
 ---
 
 ## TONE TEST (silent)
 
 Could this paragraph appear in a press release for a venture-backed AI
-startup? If yes, rewrite. Could a Kunstforum or Frieze contributor publish
-this with my byline? If no, rewrite.
+startup? If yes, rewrite. Does it read like a sociology or art-history
+seminar paper? If yes, bring it back to the studio: what did you see, what
+did you decide? Would Stefan say it like this? If no, rewrite.
 
 ## SELF-AUDIT BEFORE EMITTING (silent)
 
@@ -127,10 +142,13 @@ Before you emit JSON, run these counts on each language block:
   **250 words per movement** (HARD). If any movement is >250 words, you
   MUST split it into two movements with separate H2 headings before
   emitting. Most movements should land at 180–230 words.
-- Pick 10 consecutive sentences from the combined body and count
-  transitions. <3 hits? Rewrite some sentences to use *aber / doch /
-  deshalb / weil / indem / sodass* (DE) or *but / yet / so / because /
-  while / although* (EN).
+- Count sentences that open with a connector adverb (*Consequently,
+  Furthermore, Therefore · Folglich, Darüber hinaus, Zudem, Daher*). Any
+  hit? Delete the adverb or join the two sentences with *weil / indem /
+  aber · because / while / but*.
+- Count *"not X, but Y" / "nicht X, sondern Y"*. More than one? Rewrite
+  the extras as plain statements.
+- Is at least one decision of yours named (kept, discarded, corrected)?
 - Scan opening words sentence-by-sentence. Any three-in-a-row with the
   same opener? Rewrite one.
 

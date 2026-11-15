@@ -96,6 +96,22 @@ class Settings(BaseSettings):
     ollama_iterate_editor_model: str = ""
     vlm_analysis_max_edge: int = 512          # downscale before sending to VLM
 
+    # Article writer (services/article_writer). Looks with a small VLM, then
+    # writes text-only with a large LLM. Measured 2026-11-13 on 4060 Ti 16 GB +
+    # 2070 8 GB, Ollama 0.17.1: neither 27B model survives image input
+    # (Gemma 3 Q3: projector OOM on CUDA0; Qwen 3.6: 10 layers on CPU, CUDA
+    # error), Gemma 3 Q3 fails even text-only (full-size SWA cache with q8 KV).
+    # Qwen 3.6 27B text-only: stable, ~10 tok/s. qwen3-vl 8B: ~50 tok/s and
+    # sees "a bowl for a head" where qwen2.5vl saw milk.
+    ollama_article_model: str = "qwen3.6:27b"
+    ollama_article_model_de: str = ""           # own model for the German text; empty = the same
+    ollama_article_look_model: str = "qwen3-vl:8b-instruct"
+    # Not smaller: at 8192/10240 Ollama 0.17.1 over-plans CUDA0, backs off to
+    # a CPU split (55/65 layers, 4.5 tok/s) that crashes in ggml_cuda_cpy on
+    # long prompts. 12288 and 16384 load 64/65 layers on the GPUs, 9.7 tok/s.
+    article_num_ctx: int = 12288
+    article_drafts_per_language: int = 2      # best-of-n by the house-style checks
+
     # ── Instagram (optional) ─────────────────────────────────────────────────
     instagram_user_id: str = ""
     instagram_access_token: str = ""

@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0a0c">
+  <meta name="theme-color" content="#0d1113" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#e6e1d8" media="(prefers-color-scheme: light)">
   <title>Articles — art-rium</title>
   <link rel="stylesheet" href="/shared/shared.css">
   <style>
@@ -51,7 +52,7 @@
     .sing-add-btn { padding: 8px; border-radius: 8px; border: 1.5px dashed var(--border); background: transparent; color: var(--text-dim); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
 
     /* Generate button */
-    .gen-btn { width: 100%; padding: 14px; border-radius: var(--radius-pill); border: none; background: var(--accent); color: var(--on-accent); font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.13s; }
+    .gen-btn { width: 100%; padding: 14px; border-radius: var(--radius-pill); border: 1px solid var(--action-line); background: var(--action-bg); color: var(--action-ink); font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.13s; }
     .gen-btn:disabled { opacity: 0.4; cursor: default; }
     .gen-btn:active:not(:disabled) { transform: scale(0.98); }
 
@@ -78,9 +79,12 @@
     .post-row-value.dim { color: var(--text-dim); }
     .post-tags { display: flex; gap: 5px; flex-wrap: wrap; }
     .post-tag { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--surface2); color: var(--text-dim); }
-    .post-actions { display: flex; gap: 8px; }
+    .post-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .post-action:disabled { opacity: 0.4; cursor: default; }
     .post-action { flex: 1; padding: 8px; border-radius: 8px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; text-align: center; text-decoration: none; transition: all 0.13s; }
-    .post-action.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+    .post-action.primary { background: var(--action-bg); border-color: var(--action-line); color: var(--action-ink); }
+    .post-action.danger { flex: 0 0 auto; color: var(--red); border-color: rgba(255,69,58,0.35); background: transparent; }
+    .post-card.deleted { opacity: 0.45; pointer-events: none; }
     .error-card { background: rgba(255,69,58,0.08); border: 1.5px solid rgba(255,69,58,0.3); color: var(--red); padding: 12px 14px; border-radius: 10px; font-size: 13px; word-break: break-word; }
 
     /* Picker modal (base in shared.css; deltas only below) */
@@ -107,7 +111,7 @@
     .video-cell .video-tag { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; }
     .video-cell .video-tag.yt { background: rgba(255,0,0,0.15); color: #ff6b6b; border-color: rgba(255,0,0,0.3); }
     .video-cell.selected { outline: 3px solid var(--accent); outline-offset: -3px; }
-    .video-cell .sel-overlay { position: absolute; inset: 0; background: rgba(224,122,58,0.35); display: none; align-items: center; justify-content: center; font-size: 28px; color: #fff; }
+    .video-cell .sel-overlay { position: absolute; inset: 0; background: rgba(208,116,71,0.35); display: none; align-items: center; justify-content: center; font-size: 28px; color: #fff; }
     .video-cell.selected .sel-overlay { display: flex; }
     .video-cell .order-badge { position: absolute; top: 5px; left: 5px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; border-radius: 50%; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; z-index: 2; }
     .video-cell.selected .order-badge { display: flex; }
@@ -125,6 +129,58 @@
     #toast { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 90px); left: 50%; transform: translateX(-50%) translateY(12px); background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-size: 14px; font-weight: 500; padding: 10px 18px; border-radius: 20px; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; white-space: nowrap; z-index: 999; }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     #toast.error { background: rgba(255,69,58,0.2); color: var(--red); }
+
+    /* Interview questions */
+    #interview-list { display: flex; flex-direction: column; gap: 12px; }
+    .iq-q { font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--text); }
+
+    /* Draft badges in the list */
+    .draft-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .badge-todo   { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+    .badge-review { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--surface2); color: var(--text-dim); }
+    .badge-ready  { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: rgba(78,168,112,0.16); color: var(--green); }
+    #drafts-list .post-row + .post-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+    /* ── Draft editor (full-screen, like the pickers) ── */
+    #editor-modal { display: none; position: fixed; inset: 0; z-index: 110; background: var(--bg); flex-direction: column; padding-top: env(safe-area-inset-top); }
+    #editor-modal.show { display: flex; }
+    #editor-modal .picker-header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ed-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 24px; }
+    .ed-inner { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .ed-tabs { display: flex; gap: 6px; align-items: center; }
+    .ed-tabs .chip { display: inline-flex; align-items: center; gap: 6px; }
+    .ed-tabs .count { font-size: 10px; font-weight: 800; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; }
+    .ed-tabs .ed-url { margin-left: auto; font-size: 12px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .ed-section-title { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px; display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
+    .ed-section-title .hint, .ed-field .label .hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+    .ed-group { display: flex; flex-direction: column; gap: 14px; }
+    .ed-group > .ed-section-title { margin-bottom: -8px; }
+    .todo-card { border: 1.5px solid var(--accent-border); background: var(--accent-soft); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .todo-where { font-size: 10px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
+    .todo-q { font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--text); }
+    .todo-ctx { font-size: 13px; color: var(--text-dim); line-height: 1.55; border-left: 2px solid var(--border); padding-left: 10px; }
+    .todo-ctx mark { background: var(--accent); color: var(--on-accent); border-radius: 3px; padding: 0 4px; }
+    .todo-ctx mark.new { background: rgba(78,168,112,0.22); color: var(--text); padding: 1px 3px; }
+    .proposal { border-top: 1px dashed var(--accent-border); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .proposal .todo-where { color: var(--green); }
+    .proposal-findings { font-size: 12px; color: var(--accent); line-height: 1.45; }
+    .todo-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .todo-actions .post-action { flex: 0 1 auto; padding: 8px 14px; }
+    .ed-clear { border: 1.5px solid rgba(78,168,112,0.35); background: rgba(78,168,112,0.10); color: var(--green); border-radius: 12px; padding: 12px; font-size: 13px; font-weight: 600; }
+    .review-item { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+    .review-item span { flex: 1; word-break: break-word; }
+    .review-item button { flex-shrink: 0; padding: 4px 10px; border-radius: 6px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .ed-field { display: flex; flex-direction: column; gap: 4px; }
+    .ed-field .label { display: flex; justify-content: space-between; gap: 8px; }
+    .ed-field .len { font-weight: 400; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+    .ed-field .len.off { color: var(--accent); font-weight: 700; }
+    textarea.md-body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.6; min-height: 55vh; resize: vertical; }
+    .ed-footer { flex-shrink: 0; border-top: 1px solid var(--border); padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px); background: var(--bg); }
+    .ed-footer-inner { max-width: 820px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+    .ed-footer .post-action { flex: 0 1 auto; padding: 10px 16px; }
+    .ed-footer .post-action:disabled { opacity: 0.4; cursor: default; }
+    .ed-state { flex: 1; font-size: 12px; color: var(--text-dim); min-width: 0; }
+    .ed-state.dirty { color: var(--accent); font-weight: 600; }
 
     /* ── Desktop (≥860px) ──
        shared.css .app.wide / .split: the brief on the left, the job's
@@ -233,13 +289,11 @@
           <div class="hint" style="margin-top:4px" id="notes-hint">Free text, ≤2000 chars. The LLM uses this as context — it does not quote verbatim.</div>
         </div>
 
-        <div id="perspective-row">
-          <label class="label">Perspective</label>
+        <div id="perspective-row" hidden>
+          <!-- Always first person (docs/schreib-guide.md of the website). The element stays for setArtistMode(). -->
           <div class="chips" id="artist-mode-chips">
-            <button type="button" class="chip active" data-mode="third_person" onclick="setArtistMode('third_person', this)">Third-person (curatorial)</button>
-            <button type="button" class="chip" data-mode="first_person" onclick="setArtistMode('first_person', this)">First-person (artist voice)</button>
+            <button type="button" class="chip active" data-mode="first_person">First person</button>
           </div>
-          <div class="hint" style="margin-top:4px">Third-person reads as a curator; first-person lets you speak as the artist.</div>
         </div>
       </div>
 
@@ -264,8 +318,16 @@
       <!-- Drafts waiting to go live -->
       <div class="card" id="drafts-card" style="display:none">
         <h2>Drafts</h2>
-        <div class="hint">Saved in the site repository, not live yet. Edit the Markdown file if you like, then publish.</div>
+        <div class="hint">Saved in the site repository, not live yet. Answer the open questions and adjust the text under Edit, check it in the preview, then publish.</div>
         <div id="drafts-list"></div>
+      </div>
+
+      <!-- Interview: questions only Stefan can answer, before anything is written -->
+      <div class="card" id="interview-card">
+        <h2>Questions first</h2>
+        <div class="hint">Art-Rium reads the database facts of the chosen images and asks you two or three things only you know: why it was made this way, what you left out, what you were after. Your answers are the only source the text may take reasons from. About half a minute.</div>
+        <div id="interview-list"></div>
+        <button class="post-action primary" id="ask-btn" onclick="askQuestions()" disabled>Ask me first</button>
       </div>
 
       <!-- Generate -->
@@ -332,6 +394,34 @@
   <div id="video-picker-grid"></div>
 </div>
 
+<!-- Draft editor: answer the [TODO] questions, tick off review notes, edit fields and text -->
+<div id="editor-modal" role="dialog" aria-modal="true" aria-labelledby="ed-title">
+  <div class="picker-header">
+    <button class="back-btn" onclick="closeEditor()" title="Close">✕</button>
+    <h2 id="ed-title">Edit draft</h2>
+  </div>
+  <div class="ed-scroll">
+    <div class="ed-inner">
+      <div class="ed-tabs" id="ed-tabs"></div>
+      <div id="ed-todos"></div>
+      <div id="ed-review"></div>
+      <div id="ed-fields"></div>
+      <div class="ed-field">
+        <div class="ed-section-title">Text <span class="hint">Markdown. Images and the facts list at the end are part of it.</span></div>
+        <textarea id="ed-body" class="md-body" spellcheck="true"></textarea>
+      </div>
+    </div>
+  </div>
+  <div class="ed-footer">
+    <div class="ed-footer-inner">
+      <span class="ed-state" id="ed-state"></span>
+      <button class="post-action" id="ed-preview" onclick="editorPreview(this)">Preview</button>
+      <button class="post-action" id="ed-save" onclick="saveEditor()">Save</button>
+      <button class="post-action primary" id="ed-publish" onclick="editorPublish(this)">Publish</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script src="/shared/shared.js"></script>
@@ -342,7 +432,7 @@ const state = {
   selectedImages: [],
   selectedVideos: [],
   mode: 'essay',                                  // 'essay' | 'work' | 'lab'
-  artistMode: 'third_person',
+  artistMode: 'first_person',                     // the house style knows no other
   languages: new Set(['en', 'de']),
   singulart: [],   // [{title, url, thumbnail_url}, ...]
   // Image picker
@@ -353,6 +443,8 @@ const state = {
   videoFilter: 'all',                             // 'all' | 'animate' | 'improv'
   videoPickerSelection: new Map(),
   youtubeConfigured: null,                        // null = unknown; true/false after /status
+  // Interview before writing
+  interview: [], interviewFor: '', asking: false,
   // Generation
   busy: false, elapsedTimer: null, startTs: 0,
   activeJobId: null, pollTimer: null,
@@ -361,27 +453,27 @@ const state = {
 // Per-mode copy and UI affordances. Single source of truth for the mode picker.
 const MODE_CONFIG = {
   essay: {
-    hint: '1,200–3,500 words. Thesis-driven, critic-audience. Concrete opening → thesis by paragraph 2 → 3–5 movements → hardest claim. Cites real sources with date + venue.',
-    notesPlaceholder: "Optional. The thesis you want to defend, 2–3 reference sources (philosophers, critics, fellow artists) with dates + venues, and any concrete opening anchor. e.g. 'Argue that AI Slop is the visible tip of human disengagement. Cite Francesco D'Isa, Philosophical Salon, Dec 2025.'",
-    notesHint: 'Free text, ≤2000 chars. Essay-mode anchors: thesis statement + citation candidates.',
+    hint: '700–1,100 words. One question, a studio scene first, your position by paragraph 2, 2–4 sections, open ending. Sources only as you name them here.',
+    notesPlaceholder: "Your question and your position, the arguments, a scene from the studio. Sources only if you want them: author, title, venue, date. Anything missing becomes [TODO].",
+    notesHint: 'The essay stands on these notes. The model adds no sources of its own.',
     showSeriesCard: false,
     showPerspective: false,                       // essays are first-person by default
     seriesLabel: 'Anchoring series (optional)',
     seriesHint: 'Mention only if it serves the thesis.',
   },
   work: {
-    hint: '250–600 words. Curatorial. Opening tension line → 2–4 paragraphs → optional Singulart + parent-series sections → metadata block. The work carries the post; the text frames it.',
-    notesPlaceholder: "Optional. Mood, materials, technical context. e.g. 'Focus on the way light dies inside the rust. The series came from a residency in Lisbon.'",
-    notesHint: 'Free text, ≤2000 chars. The LLM uses this as context — it does not quote verbatim.',
+    hint: '150–300 words, first person. What is visible → how it was made (tools from the database, one decision) → what you were after. Missing reasons become [TODO].',
+    notesPlaceholder: "What were you after? What did you keep, leave out or change, and why? A mistake that stayed? Model, LoRAs, prompts and post-processing come from the database.",
+    notesHint: 'The only source for your intentions and reasons. Without them the text asks you via [TODO].',
     showSeriesCard: true,
-    showPerspective: true,
+    showPerspective: false,
     seriesLabel: 'Series name',
     seriesHint: 'Used as the article title. Leave blank to let the model pick.',
   },
   lab: {
-    hint: '600–1,500 words. Tight, workmanlike, peer-to-peer. Problem → Approach → Steps + code blocks → Result → Why it matters. SEO foregrounded — title matches search intent literally.',
-    notesPlaceholder: "Optional. Tool stack, model versions, hardware (e.g. RTX 4060 Ti 16GB). Specific friction this workflow solves. e.g. 'Z-Image Turbo + Tile-VAE upscaler at 4096². Tested on RTX 4060 Ti 16GB. Goal: seam-free tactile micro-detail.'",
-    notesHint: 'Free text, ≤2000 chars. Lab-mode anchors: tools, hardware, reproducibility details.',
+    hint: '450–1,000 words, “du” in German. Problem → Approach → Steps → Result → Why it matters. Title matches the search literally.',
+    notesPlaceholder: "The workflow: model, sampler, steps, CFG, resolution, LoRA weights, files and commands (verbatim), what it solves, what did not work. Missing settings become [TODO].",
+    notesHint: 'Code and settings appear only as you write them here; nothing is invented.',
     showSeriesCard: false,
     showPerspective: false,                       // labs are first-person workmanlike
     seriesLabel: 'Workflow title (optional)',
@@ -840,6 +932,61 @@ function renderSingulartRows() {
 function _updateGenButton() {
   const ok = state.selectedImages.length >= 1 && !state.busy;
   $('gen-btn').disabled = !ok;
+  $('ask-btn').disabled = !ok || state.asking;
+  // Questions belong to one set of images: a different set needs new ones.
+  const ids = state.selectedImages.map(i => i.id).sort().join(',');
+  if (state.interview.length && state.interviewFor !== ids) {
+    state.interview = [];
+    renderInterview();
+  }
+}
+
+// ── Interview ─────────────────────────────────────────────────────────────────
+// The writer may take reasons and intentions only from Stefan's own words. So
+// before writing, the model looks at the database facts (the NOTABLE lines:
+// a prompt without a subject, the same prompt several times, images left out)
+// and asks him two or three short questions. The answers go along with
+// /generate and become part of the NOTES.
+async function askQuestions() {
+  if (!state.selectedImages.length || state.asking) return;
+  state.asking = true;
+  _updateGenButton();
+  $('ask-btn').textContent = 'Reading the facts…';
+  try {
+    const r = await api('/api/articles/questions', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        image_ids: state.selectedImages.map(i => i.id),
+        mode: state.mode,
+        series_name: $('series-name-input').value.trim() || null,
+        notes: $('notes-input').value.trim() || null,
+      }),
+    });
+    const data = await r.json();
+    const kept = new Map(state.interview.map(q => [q.question, q.answer]));
+    state.interview = (data.questions || []).map(q => ({...q, answer: kept.get(q.question) || ''}));
+    state.interviewFor = state.selectedImages.map(i => i.id).sort().join(',');
+    renderInterview();
+    if (!state.interview.length) ArtRium.toast('No questions: your notes already cover it');
+  } catch (e) {
+    ArtRium.toast(e.message || 'No questions', true);
+  } finally {
+    state.asking = false;
+    $('ask-btn').textContent = state.interview.length ? 'Ask again' : 'Ask me first';
+    $('ask-btn').classList.toggle('primary', !state.interview.length);
+    _updateGenButton();
+  }
+}
+
+function renderInterview() {
+  const list = $('interview-list');
+  list.innerHTML = state.interview.map((q, i) => `
+    <div class="ed-field">
+      <label class="iq-q" for="iq-${i}">${_esc(q.question)}</label>
+      <textarea id="iq-${i}" rows="2" placeholder="A few words are enough" oninput="state.interview[${i}].answer = this.value">${_esc(q.answer)}</textarea>
+    </div>`).join('');
+  list.style.display = state.interview.length ? '' : 'none';
 }
 
 // ── Generate ──────────────────────────────────────────────────────────────────
@@ -873,6 +1020,7 @@ async function generate() {
     parent_series:   parentSeries,
     singulart_links: validSingulart.length ? validSingulart : null,
     notes:           $('notes-input').value.trim() || null,
+    answers:         state.interview.filter(q => q.answer.trim()).map(q => ({question: q.question, answer: q.answer.trim()})),
     artist_mode:     state.artistMode,
     languages:       [...state.languages],
     publish:         $('publish-toggle').checked,
@@ -1008,7 +1156,7 @@ function makePostCard(a) {
   card.innerHTML = `
     <div class="post-header">
       <span class="lang-badge">${langName}</span>
-      ${modeName ? `<span class="lang-badge" style="background:rgba(125,211,252,0.15);color:#7dd3fc">${_esc(modeName)}</span>` : ''}
+      ${modeName ? `<span class="lang-badge" style="background:var(--accent-2-soft);color:var(--accent-2)">${_esc(modeName)}</span>` : ''}
       <span class="post-title">${_esc(a.title)}</span>
       <span class="post-tag" style="background:${a.status === 'published' ? 'rgba(78,168,112,0.18)' : 'var(--accent-soft)'};color:${a.status === 'published' ? 'var(--green)' : 'var(--accent)'}">${_esc(a.status)}</span>
     </div>
@@ -1035,7 +1183,10 @@ function makePostCard(a) {
     <div class="post-actions">
       ${a.status === 'published'
         ? `<a class="post-action primary" href="${_esc(a.url)}" target="_blank" rel="noopener">View</a>`
-        : `<button class="post-action primary" onclick="publishDraft('${_esc(a.category)}','${_esc(a.key)}',this)">Publish</button>`}
+        : `<button class="post-action" onclick="openEditor('${_esc(a.category)}','${_esc(a.key)}')">Edit</button>
+           <button class="post-action" onclick="previewDraft('${_esc(a.category)}','${_esc(a.key)}','${_esc(a.language)}',this)">Preview</button>
+           <button class="post-action primary" onclick="publishDraft('${_esc(a.category)}','${_esc(a.key)}',this)">Publish</button>
+           <button class="post-action danger" onclick="deleteDraft('${_esc(a.category)}','${_esc(a.key)}',this)">Delete</button>`}
       <span class="post-action" style="cursor:default" title="Markdown file in the site repository">${_esc(a.file)}</span>
     </div>
   `;
@@ -1052,14 +1203,78 @@ async function loadDrafts() {
     drafts.forEach(d => {
       const row = document.createElement('div');
       row.className = 'post-row';
+      const todos = d.todos || 0, review = d.review || 0;
       row.innerHTML = `
         <div class="post-row-label">${_esc(d.languages.join(' + ').toUpperCase())}</div>
         <div class="post-row-value">${_esc(d.title)}</div>
-        <div class="post-actions"><button class="post-action primary" onclick="publishDraft('${_esc(d.category)}','${_esc(d.key)}',this)">Publish</button></div>`;
+        <div class="draft-badges">
+          ${todos
+            ? `<span class="badge-todo">${todos} open question${todos === 1 ? '' : 's'}</span>`
+            : '<span class="badge-ready">No open questions</span>'}
+          ${review ? `<span class="badge-review">${review} review note${review === 1 ? '' : 's'}</span>` : ''}
+        </div>
+        <div class="post-actions">
+          <button class="post-action${todos ? ' primary' : ''}" onclick="openEditor('${_esc(d.category)}','${_esc(d.key)}')">${todos ? 'Answer questions' : 'Edit'}</button>
+          ${d.languages.map(lang => `<button class="post-action" onclick="previewDraft('${_esc(d.category)}','${_esc(d.key)}','${_esc(lang)}',this)">Preview ${_esc(lang.toUpperCase())}</button>`).join('')}
+          <button class="post-action${todos ? '' : ' primary'}" ${todos ? 'disabled title="Answer the open questions first"' : ''} onclick="publishDraft('${_esc(d.category)}','${_esc(d.key)}',this)">Publish</button>
+          <button class="post-action danger" onclick="deleteDraft('${_esc(d.category)}','${_esc(d.key)}',this)">Delete</button>
+        </div>`;
       list.appendChild(row);
     });
   } catch (e) {
     $('drafts-card').style.display = 'none';
+  }
+}
+
+// The preview is the real site with its drafts, built by art-rium and served
+// under /preview/site/ (about half a minute; instant when nothing changed).
+async function previewDraft(category, key, lang, btn, tab = window.open('', '_blank')) {
+  // Open the tab right away: a tab opened after an await is blocked on phones.
+  if (tab) tab.document.write('<p style="font:16px system-ui;padding:2em;color:#888">Building the preview… about half a minute.</p>');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Building…';
+  try {
+    const r = await api('/api/articles/preview', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({category, key}),
+    });
+    const {urls} = await r.json();
+    const url = urls[lang] || Object.values(urls)[0];
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+  } catch (e) {
+    if (tab) tab.close();
+    ArtRium.toast(e.message || 'Preview failed', true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+// Deleting moves the post folder (both languages, images) to
+// storage/deleted_drafts/ on the server, so it can still be moved back by hand.
+async function deleteDraft(category, key, btn) {
+  if (!confirm(`Delete the draft ${category}/${key} in both languages?\n\nThe folder is moved to storage/deleted_drafts/ in art-rium.`)) return;
+  btn.disabled = true;
+  btn.textContent = 'Deleting…';
+  try {
+    await api('/api/articles/delete-draft', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({category, key}),
+    });
+    ArtRium.toast('Draft deleted');
+    // Result cards of this post (EN and DE) stay visible but greyed out.
+    document.querySelectorAll('.post-card').forEach(card => {
+      if (card.querySelector(`button[onclick*="'${category}','${key}'"]`)) card.classList.add('deleted');
+    });
+    loadDrafts();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'Delete';
+    ArtRium.toast(e.message || 'Deleting failed', true);
   }
 }
 
@@ -1075,12 +1290,418 @@ async function publishDraft(category, key, btn) {
     btn.textContent = 'Live';
     ArtRium.toast('Published');
     loadDrafts();
+    return true;
   } catch (e) {
     btn.disabled = false;
     btn.textContent = 'Publish';
     ArtRium.toast(e.message || 'Publishing failed, the post is still a draft', true);
+    return false;
   }
 }
+
+// ── Draft editor ──────────────────────────────────────────────────────────────
+// Opens a draft (both languages), lists its open [TODO: …] questions with the
+// paragraph they stand in, and replaces each with Stefan's answer word for
+// word: nothing is rewritten by a model here. Review notes from the checks can
+// be ticked off; fields and the Markdown text are editable. Saving writes the
+// files back (PUT /api/articles/draft) and refuses if they changed elsewhere.
+const FIELD_SPECS = [
+  {key: 'title',          label: 'Title',            hint: 'Browser tab and search result.', max: 60},
+  {key: 'displayTitle',   label: 'Short title',      hint: 'Heading, archive and wall label.', worksOnly: true},
+  {key: 'excerpt',        label: 'Excerpt',          hint: 'Teaser in lists.', multiline: true},
+  {key: 'seoDescription', label: 'Meta description', hint: 'Snippet in search results.', min: 120, max: 156, multiline: true},
+  {key: 'focusKeyword',   label: 'Focus keyphrase'},
+  {key: 'coverAlt',       label: 'Cover alt text',   hint: 'Describes the cover image.'},
+];
+const LANG_NAME = {en: 'English', de: 'Deutsch'};
+const ANSWER_HINT = {
+  en: 'Your answer. Keywords are fine for “Work it in”, in German too.',
+  de: 'Deine Antwort. Für „Work it in“ reichen Stichworte, auch auf Englisch.',
+};
+const TODO_RE = /\\?\[TODO:\s*([\s\S]*?)\s*\\?\]/g;
+const unescapeMd = s => String(s ?? '').replace(/\\([\\`*_\[\]<>&~#+\-.!()])/g, '$1');
+
+let ed = null;            // {category, key, version, langs: {en: {fields, review, body, url}}, lang, dirty, answers}
+let _edTimer = null;
+
+function _todosIn(text) {
+  return [...String(text || '').matchAll(TODO_RE)].map(m => ({index: m.index, raw: m[0], question: unescapeMd(m[1])}));
+}
+
+function _todosOf(lang) {
+  const part = ed.langs[lang];
+  const list = [];
+  for (const spec of FIELD_SPECS) {
+    for (const t of _todosIn(part.fields[spec.key])) list.push({...t, where: spec.key, label: spec.label});
+  }
+  for (const t of _todosIn(part.body)) list.push({...t, where: 'body', label: 'Text'});
+  return list;
+}
+
+const _todoTotal = () => Object.keys(ed.langs).reduce((n, lang) => n + _todosOf(lang).length, 0);
+const _answerKey = t => `${ed.lang}|${t.where}|${t.question}`;
+
+async function openEditor(category, key) {
+  let data;
+  try {
+    const r = await api(`/api/articles/draft?category=${encodeURIComponent(category)}&key=${encodeURIComponent(key)}`);
+    data = await r.json();
+  } catch (e) {
+    ArtRium.toast(e.message || 'Could not open the draft', true);
+    return;
+  }
+  const langs = Object.keys(data.languages);
+  ed = {category, key, version: data.version, langs: data.languages, lang: langs[0], dirty: false,
+        answers: {}, proposals: {}, weaving: new Set()};
+  ed.lang = langs.find(lang => _todosOf(lang).length) || langs[0];
+  const f = ed.langs[ed.lang].fields;
+  $('ed-title').textContent = f.displayTitle || f.title || key;
+  $('editor-modal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+  renderEditor();
+  document.querySelector('.ed-scroll').scrollTop = 0;
+}
+
+function closeEditor() {
+  if (!ed) return;
+  if (ed.dirty && !confirm('Discard the unsaved changes?')) return;
+  ed = null;
+  $('editor-modal').classList.remove('show');
+  document.body.style.overflow = '';
+  loadDrafts();
+}
+
+function setEditorLang(lang) {
+  ed.lang = lang;
+  renderEditor();
+  document.querySelector('.ed-scroll').scrollTop = 0;
+}
+
+function renderEditor() {
+  renderEdTabs();
+  renderEdTodos();
+  renderEdReview();
+  renderEdFields();
+  const body = ed.langs[ed.lang].body;
+  if ($('ed-body').value.trimEnd() !== body.trimEnd()) $('ed-body').value = body;
+  renderEdState();
+}
+
+function renderEdTabs() {
+  const tabs = Object.keys(ed.langs).map(lang => {
+    const n = _todosOf(lang).length;
+    return `<button type="button" class="chip ${lang === ed.lang ? 'active' : ''}" onclick="setEditorLang('${lang}')">${_esc(LANG_NAME[lang] || lang)}${n ? `<span class="count" title="${n} open question${n === 1 ? '' : 's'}">${n}</span>` : ''}</button>`;
+  }).join('');
+  const url = ed.langs[ed.lang].url || '';
+  $('ed-tabs').innerHTML = tabs + `<span class="ed-url" title="Address once it is live">${_esc(url.replace(/^https?:\/\//, ''))}</span>`;
+}
+
+// The paragraph around a question, as plain text: what comes before and after it.
+function _todoSurroundings(t) {
+  const source = t.where === 'body' ? ed.langs[ed.lang].body : (ed.langs[ed.lang].fields[t.where] || '');
+  let start = source.lastIndexOf('\n\n', t.index);
+  start = start < 0 ? 0 : start + 2;
+  let end = source.indexOf('\n\n', t.index + t.raw.length);
+  if (end < 0) end = source.length;
+  return {
+    before: unescapeMd(source.slice(start, t.index)),
+    after: unescapeMd(source.slice(t.index + t.raw.length, end)),
+  };
+}
+
+// That paragraph for the card, with the spot marked: "?" or the proposed text.
+function _todoContext(t, inserted = null) {
+  let {before, after} = _todoSurroundings(t);
+  const [keepBefore, keepAfter] = inserted === null ? [320, 160] : [110, 80];   // the proposal: just the seam
+  if (before.length > keepBefore) before = '…' + before.slice(-keepBefore);
+  if (after.length > keepAfter) after = after.slice(0, keepAfter) + '…';
+  if (inserted === null && !before.trim() && !after.trim()) return '';
+  const spot = inserted === null ? '<mark>?</mark>' : `<mark class="new">${_esc(inserted)}</mark>`;
+  return `${_esc(before)}${spot}${_esc(after)}`;
+}
+
+// Plain text to Markdown inside a paragraph (the same characters the publisher escapes).
+const escapeInlineMd = s => String(s).replace(/([\\`*_\[\]<>&~])/g, '\\$1');
+
+function renderEdTodos() {
+  const todos = _todosOf(ed.lang);
+  const others = _todoTotal() - todos.length;
+  if (!todos.length) {
+    $('ed-todos').innerHTML = `<div class="ed-clear">${others
+      ? `No open questions in ${_esc(LANG_NAME[ed.lang] || ed.lang)}. ${others} still open in the other language.`
+      : 'No open questions. Once saved, the draft can be published.'}</div>`;
+    return;
+  }
+  const cards = todos.map((t, i) => {
+    const key = _answerKey(t);
+    const ctx = _todoContext(t);
+    const busy = ed.weaving.has(key);
+    const proposal = ed.proposals[key];
+    return `
+      <div class="todo-card">
+        <div class="todo-where">Question ${i + 1} of ${todos.length} · in ${_esc(t.label)}</div>
+        <div class="todo-q">${_esc(t.question)}</div>
+        ${ctx ? `<div class="todo-ctx">${ctx}</div>` : ''}
+        <textarea rows="3" data-answer="${i}" placeholder="${_esc(ANSWER_HINT[ed.lang] || 'Your answer')}"
+          oninput="ed.answers[this.dataset.key] = this.value" data-key="${_esc(key)}">${_esc(ed.answers[key] || '')}</textarea>
+        <div class="todo-actions">
+          <button class="post-action primary" onclick="weaveTodo(${i})" ${busy ? 'disabled' : ''}>${busy ? 'Writing… up to a minute' : (proposal ? 'Write again' : 'Work it in')}</button>
+          <button class="post-action" onclick="answerTodo(${i})">Put in as written</button>
+          <button class="post-action" onclick="removeTodo(${i})">Drop the question</button>
+        </div>
+        ${proposal ? `
+          <div class="proposal">
+            <div class="todo-where">Proposal · not in the text yet</div>
+            <div class="todo-ctx">${_todoContext(t, proposal.text)}</div>
+            <textarea rows="2" data-proposal="${i}" oninput="ed.proposals[this.dataset.key].text = this.value; _refreshProposal(${i})" data-key="${_esc(key)}">${_esc(proposal.text)}</textarea>
+            ${proposal.findings.length ? `<div class="proposal-findings">Checks: ${proposal.findings.map(_esc).join(' · ')}</div>` : ''}
+            <div class="todo-actions">
+              <button class="post-action primary" onclick="useProposal(${i})">Use it</button>
+              <button class="post-action" onclick="discardProposal(${i})">Discard</button>
+            </div>
+          </div>` : ''}
+      </div>`;
+  }).join('');
+  $('ed-todos').innerHTML = `
+    <div class="ed-field">
+      <div class="ed-section-title">Open questions <span class="hint">“Work it in”: a few words are enough, the article model writes the sentence for this spot and you check it. “Put in as written”: your text goes in word for word. Publishing waits until no question is left.</span></div>
+      ${cards}
+    </div>`;
+}
+
+// The model writes the sentence(s) for the spot from Stefan's notes. Only a
+// proposal: it goes into the text when he says "Use it".
+async function weaveTodo(i) {
+  const t = _todosOf(ed.lang)[i];
+  if (!t) return;
+  const key = _answerKey(t);
+  const notes = (ed.answers[key] || '').trim();
+  if (!notes) { ArtRium.toast('Write a few words first', true); document.querySelector(`#ed-todos textarea[data-answer="${i}"]`)?.focus(); return; }
+  const {before, after} = _todoSurroundings(t);
+  const session = ed;
+  ed.weaving.add(key);
+  renderEdTodos();
+  try {
+    const r = await api('/api/articles/draft/weave', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({category: ed.category, lang: ed.lang, question: t.question, before, after, notes}),
+    });
+    const data = await r.json();
+    session.proposals[key] = {text: data.text, findings: data.findings || []};
+  } catch (e) {
+    ArtRium.toast(e.message || 'No proposal', true);
+  } finally {
+    session.weaving.delete(key);
+    if (ed === session) renderEdTodos();
+  }
+}
+
+// Typing in the proposal: update the marked sentence in the paragraph above it.
+function _refreshProposal(i) {
+  const t = _todosOf(ed.lang)[i];
+  const card = document.querySelector(`#ed-todos textarea[data-proposal="${i}"]`)?.closest('.proposal');
+  if (t && card) card.querySelector('.todo-ctx').innerHTML = _todoContext(t, ed.proposals[_answerKey(t)].text);
+}
+
+function useProposal(i) {
+  const t = _todosOf(ed.lang)[i];
+  if (!t) return;
+  const key = _answerKey(t);
+  const text = (ed.proposals[key]?.text || '').trim();
+  if (!text) { ArtRium.toast('The proposal is empty', true); return; }
+  delete ed.proposals[key];
+  if (_replaceTodo(t, t.where === 'body' ? escapeInlineMd(text) : text)) ArtRium.toast('In the text. Save to keep it.');
+}
+
+function discardProposal(i) {
+  const t = _todosOf(ed.lang)[i];
+  if (!t) return;
+  delete ed.proposals[_answerKey(t)];
+  renderEdTodos();
+}
+
+function _replaceTodo(t, text) {
+  const part = ed.langs[ed.lang];
+  const source = t.where === 'body' ? part.body : (part.fields[t.where] || '');
+  if (source.substr(t.index, t.raw.length) !== t.raw) {
+    renderEditor();
+    ArtRium.toast('The text changed meanwhile, please try again', true);
+    return false;
+  }
+  let before = source.slice(0, t.index);
+  let after = source.slice(t.index + t.raw.length);
+  if (!text) {
+    before = before.replace(/[ \t]+$/, '');
+    if (!before || before.endsWith('\n')) after = after.replace(/^[ \t]+/, '');
+  } else if (t.where !== 'body') {
+    text = text.replace(/\s+/g, ' ');
+  }
+  const next = before + text + after;
+  if (t.where === 'body') { part.body = next; $('ed-body').value = next; }
+  else part.fields[t.where] = next;
+  delete ed.answers[_answerKey(t)];
+  ed.dirty = true;
+  renderEditor();
+  return true;
+}
+
+function answerTodo(i) {
+  const t = _todosOf(ed.lang)[i];
+  const box = document.querySelector(`#ed-todos textarea[data-answer="${i}"]`);
+  const answer = (box?.value || '').trim();
+  if (!t) return;
+  if (!answer) { ArtRium.toast('Write an answer first, or drop the question', true); box?.focus(); return; }
+  if (_replaceTodo(t, answer)) ArtRium.toast('In the text. Save to keep it.');
+}
+
+function removeTodo(i) {
+  const t = _todosOf(ed.lang)[i];
+  if (!t) return;
+  if (!confirm(`Drop this question without an answer?\n\n${t.question}`)) return;
+  if (_replaceTodo(t, '')) ArtRium.toast('Question dropped. Save to keep it.');
+}
+
+function renderEdReview() {
+  const review = ed.langs[ed.lang].review || [];
+  if (!review.length) { $('ed-review').innerHTML = ''; return; }
+  $('ed-review').innerHTML = `
+    <div class="ed-field">
+      <div class="ed-section-title">Review notes <span class="hint">From the house-style checks; [n] is the sentence number. They do not block publishing. Tick off what you have handled.</span></div>
+      ${review.map((note, j) => `<div class="review-item"><span>${_esc(note)}</span><button type="button" onclick="doneReview(${j})">Done</button></div>`).join('')}
+    </div>`;
+}
+
+function doneReview(j) {
+  ed.langs[ed.lang].review.splice(j, 1);
+  ed.dirty = true;
+  renderEdReview();
+  renderEdState();
+}
+
+function _lenLabel(spec, value) {
+  const n = [...(value || '')].length;
+  const off = (spec.max && n > spec.max) || (spec.min && n && n < spec.min);
+  const aim = spec.min ? ` / ${spec.min}–${spec.max}` : spec.max ? ` / ≤ ${spec.max}` : '';
+  return `<span class="len${off ? ' off' : ''}">${n}${aim}</span>`;
+}
+
+function renderEdFields() {
+  const fields = ed.langs[ed.lang].fields;
+  const rows = FIELD_SPECS
+    .filter(spec => !spec.worksOnly || ed.category === 'works' || fields[spec.key])
+    .map(spec => {
+      const value = fields[spec.key] || '';
+      const input = spec.multiline
+        ? `<textarea rows="2" data-field="${spec.key}">${_esc(value)}</textarea>`
+        : `<input type="text" data-field="${spec.key}" value="${_esc(value)}">`;
+      return `
+        <div class="ed-field">
+          <label class="label"><span>${_esc(spec.label)}${spec.hint ? ` <span class="hint">· ${_esc(spec.hint)}</span>` : ''}</span><span data-len="${spec.key}">${_lenLabel(spec, value)}</span></label>
+          ${input}
+        </div>`;
+    }).join('');
+  $('ed-fields').innerHTML = `<div class="ed-group"><div class="ed-section-title">Fields</div>${rows}</div>`;
+  $('ed-fields').querySelectorAll('[data-field]').forEach(el => {
+    el.addEventListener('input', () => {
+      const spec = FIELD_SPECS.find(s => s.key === el.dataset.field);
+      ed.langs[ed.lang].fields[spec.key] = el.value;
+      $('ed-fields').querySelector(`[data-len="${spec.key}"]`).innerHTML = _lenLabel(spec, el.value);
+      _editedText();
+    });
+  });
+}
+
+// Typing in the text or a field: questions may have appeared or gone.
+function _editedText() {
+  ed.dirty = true;
+  renderEdState();
+  clearTimeout(_edTimer);
+  _edTimer = setTimeout(() => { if (ed) { renderEdTabs(); renderEdTodos(); renderEdState(); } }, 400);
+}
+
+$('ed-body').addEventListener('input', e => {
+  if (!ed) return;
+  ed.langs[ed.lang].body = e.target.value;
+  _editedText();
+});
+
+function renderEdState() {
+  const n = _todoTotal();
+  const el = $('ed-state');
+  el.classList.toggle('dirty', ed.dirty);
+  el.textContent = ed.dirty
+    ? 'Unsaved changes'
+    : n ? `${n} open question${n === 1 ? '' : 's'}, publishing waits for ${n === 1 ? 'it' : 'them'}` : 'Saved, ready to publish';
+  const publish = $('ed-publish');
+  publish.disabled = n > 0;
+  publish.title = n > 0 ? 'Answer or drop the open questions first' : '';
+}
+
+async function saveEditor() {
+  if (!ed) return false;
+  const btn = $('ed-save');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  try {
+    const languages = {};
+    for (const [lang, part] of Object.entries(ed.langs)) {
+      languages[lang] = {fields: part.fields, review: part.review, body: part.body};
+    }
+    const r = await api('/api/articles/draft', {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({category: ed.category, key: ed.key, version: ed.version, languages}),
+    });
+    const data = await r.json();
+    ed.version = data.version;
+    ed.langs = data.languages;
+    ed.dirty = false;
+    renderEditor();
+    ArtRium.toast('Saved');
+    return true;
+  } catch (e) {
+    if (/changed on disk/.test(e.message || '')) {
+      if (confirm(`${e.message}\n\nLoad the current version? Your unsaved changes here are lost.`)) {
+        ed.dirty = false;
+        await openEditor(ed.category, ed.key);
+      }
+    } else {
+      ArtRium.toast(e.message || 'Saving failed', true);
+    }
+    return false;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save';
+  }
+}
+
+async function editorPreview(btn) {
+  // The tab has to open before any await, or phones block it.
+  const tab = window.open('', '_blank');
+  if (ed.dirty && !(await saveEditor())) { if (tab) tab.close(); return; }
+  previewDraft(ed.category, ed.key, ed.lang, btn, tab);
+}
+
+async function editorPublish(btn) {
+  if (_todoTotal()) { ArtRium.toast('Answer or drop the open questions first', true); return; }
+  if (!confirm('Publish this post on stefaneisele.com now (both languages)?')) return;
+  if (ed.dirty && !(await saveEditor())) return;
+  const {category, key} = ed;
+  if (await publishDraft(category, key, btn)) {
+    ed.dirty = false;
+    closeEditor();
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (!ed) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveEditor(); }
+  else if (e.key === 'Escape') closeEditor();
+});
+window.addEventListener('beforeunload', e => {
+  if (ed?.dirty) { e.preventDefault(); e.returnValue = ''; }
+});
 
 function renderError(msg) {
   $('result-section').classList.add('show');

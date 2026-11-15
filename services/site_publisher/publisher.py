@@ -9,24 +9,26 @@ build. Publishing flips the flag, builds and deploys. If that fails the flag
 goes back, so a failed publish never leaves a post marked as live.
 """
 import asyncio
+import hashlib
+import json
 import logging
 import re
 import shutil
 import subprocess
+import unicodedata
 import uuid
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
-from core.imaging import prepare_for_vlm
 from core.models import Article, Image, Video
+from services.article_writer import facts as article_facts
+from services.article_writer import pipeline as article_writer
 from services.image.rendition import resolve_image_path
-from services.ollama.analysis import analyze_image
-from services.ollama.articles import write_modal_article
 from services.site_publisher.markdown import (
     Picture,
     frontmatter,
@@ -35,10 +37,7 @@ from services.site_publisher.markdown import (
     render_work,
 )
 from services.wordpress.orchestrator import (
-    _encode_for_vlm,
     _extract_video_frame_samples,
-    _meta_hints_for,
-    _slugify,
     _video_descriptions_for_prompt,
 )
 from services.wordpress.renderers import _flatten_modal_body_for_search
@@ -50,6 +49,7 @@ _GERMAN_SECTION = {"works": "werke", "essays": "aufsaetze", "lab": "labor"}
 _LANGS = ("en", "de")
 _MAX_KEY_LENGTH = 80
 _COMMAND_TIMEOUT_SECONDS = 900
+_TODO = re.compile(r"\[TODO:")
 
 # Two builds at once would overwrite each other's output folder.
 _deploy_lock = asyncio.Lock()
@@ -83,13 +83,22 @@ def _frontmatter_value(path: Path, field: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _existing_slugs() -> set[str]:
+def _existing_slugs(category: str, lang: str) -> set[str]:
+    """Slugs already used in this section and language. EN and DE live under
+    different paths (/works/… and /de/werke/…), so both may share a slug."""
     slugs: set[str] = set()
-    for path in _posts_root().glob("*/*/*.md"):
+    for path in _posts_root().glob(f"{category}/*/{lang}.md"):
         slug = _frontmatter_value(path, "slug")
         if slug:
             slugs.add(slug)
     return slugs
+
+
+def slug_of(text: str) -> str:
+    """URL slug: German umlauts spelled out, the rest folded to ASCII, kebab-case."""
+    text = (text or "").translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"}))
+    folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-zA-Z0-9]+", "-", folded).strip("-").lower()[:_MAX_KEY_LENGTH].rstrip("-")
 
 
 def _with_counter(candidate: str, is_free) -> str:
@@ -102,10 +111,8 @@ def _with_counter(candidate: str, is_free) -> str:
     return f"{candidate}-{counter}"
 
 
-def _folder_key(title: str, lang: str, category: str) -> str:
-    slug = _slugify(title, lang)
-    base = slug.removesuffix(f"-{lang}") if slug else uuid.uuid4().hex[:12]
-    base = base[:_MAX_KEY_LENGTH].rstrip("-")
+def _folder_key(name: str, category: str) -> str:
+    base = slug_of(name) or uuid.uuid4().hex[:12]
     return _with_counter(base, lambda key: not (_posts_root() / category / key).exists())
 
 
@@ -118,8 +125,21 @@ def _copy_pictures(images: list[Image], target: Path, key: str) -> list[Picture]
             raise FileNotFoundError(f"Source image missing on disk: {source}")
         name = f"{key}-{number:02d}{source.suffix.lower()}"
         shutil.copy2(source, target / name)
-        pictures.append(Picture(filename=name, alt=image.wp_alt_text or ""))
+        pictures.append(Picture(filename=name, alt=getattr(image, "wp_alt_text", None) or ""))
     return pictures
+
+
+def _pictures_for(pictures: list[Picture], alts: list[str] | None) -> list[Picture]:
+    """The copied pictures with this language's alt texts, where there are any."""
+    alts = alts or []
+    return [Picture(p.filename, (alts[i] if i < len(alts) and alts[i] else p.alt)) for i, p in enumerate(pictures)]
+
+
+def _name_of(mode: str, block: dict, series_name: str | None) -> str:
+    """What the folder and URL are named after: the series for a work, the title otherwise."""
+    if mode == "work":
+        return block.get("display_title") or series_name or block["title"]
+    return block["title"]
 
 
 def _render_body(
@@ -157,21 +177,18 @@ def write_post(
     """
     category = CATEGORY_BY_MODE[mode]
     first = languages[0]
-    key = _folder_key(bodies[first]["title"], first, category)
+    key = _folder_key(_name_of(mode, bodies[first], series_name), category)
     folder = _posts_root() / category / key
-    taken = _existing_slugs()
 
     files: dict[str, str] = {}
     urls: dict[str, str] = {}
     try:
-        pictures = _copy_pictures(images, folder / "images", key)
+        copied = _copy_pictures(images, folder / "images", key)
         for lang in languages:
             block = bodies[lang]
-            slug = _with_counter(
-                _slugify(block["title"], lang) or f"{key}-{lang}",
-                lambda s: s not in taken,
-            )
-            taken.add(slug)
+            taken = _existing_slugs(category, lang)
+            slug = _with_counter(slug_of(_name_of(mode, block, series_name)) or key, lambda s: s not in taken)
+            pictures = _pictures_for(copied, block.get("alts"))
             head = frontmatter({
                 "title":          block["title"],
                 "slug":           slug,
@@ -181,13 +198,15 @@ def write_post(
                 "excerpt":        block["excerpt"],
                 "seoDescription": block.get("meta_description"),
                 "focusKeyword":   block.get("focus_keyphrase"),
-                "displayTitle":   series_name if mode == "work" else None,
+                "displayTitle":   (block.get("display_title") or series_name) if mode == "work" else None,
                 "cover":          f"./images/{pictures[0].filename}",
                 "coverAlt":       pictures[0].alt,
                 "tags":           block.get("tags") or [],
                 "draft":          True,
                 "edited":         True,
                 "artRiumGroup":   str(group_id),
+                # Open findings of the house-style checks, for Stefan. The site ignores the key.
+                "artRiumReview":  block.get("review") or [],
             })
             text = _render_body(mode, block, lang, pictures, singulart_links, parent_series, videos)
             path = folder / f"{lang}.md"
@@ -201,27 +220,6 @@ def write_post(
     return {"category": category, "key": key, "folder": str(folder), "files": files, "urls": urls}
 
 
-async def ensure_image_metadata(image: Image, db: AsyncSession) -> None:
-    """Give an image its alt text and SEO fields via the VLM, once."""
-    if image.wp_alt_text:
-        return
-    source = resolve_image_path(image)
-    if not source.exists():
-        raise FileNotFoundError(f"Source image missing on disk: {source}")
-    vlm_jpg, _ = await prepare_for_vlm(source)
-    metadata = await analyze_image(
-        vlm_jpg,
-        title=image.title,
-        notes=image.notes,
-        language=settings.wp_default_language,
-    )
-    image.wp_seo_title = metadata["seo_title"]
-    image.wp_alt_text = metadata["alt_text"]
-    image.wp_seo_description = metadata["seo_description"]
-    image.wp_caption = metadata["caption"]
-    await db.commit()
-
-
 async def generate_site_article(
     images: list[Image],
     db: AsyncSession,
@@ -231,11 +229,11 @@ async def generate_site_article(
     parent_series: dict[str, str] | None = None,
     singulart_links: list[dict] | None = None,
     user_notes: str | None = None,
-    artist_mode: str = "third_person",
     languages: list[str] | None = None,
     videos: list[Video] | None = None,
+    progress: article_writer.Progress | None = None,
 ) -> dict:
-    """Write an EN+DE article with the LLM and save it as a draft post."""
+    """Write an EN+DE article (services/article_writer) and save it as a draft post."""
     if mode not in CATEGORY_BY_MODE:
         raise ValueError(f"mode must be one of {tuple(CATEGORY_BY_MODE)}, got {mode!r}")
     if not images:
@@ -245,21 +243,23 @@ async def generate_site_article(
     if not selected:
         raise ValueError(f"No supported languages selected, got {languages!r}")
 
-    jpgs = await _encode_for_vlm(images)
-    title_hints, alt_texts, notes_list = _meta_hints_for(images)
-    bodies = await write_modal_article(
-        jpgs,
+    paths = [resolve_image_path(image) for image in images]
+    missing = [str(p) for p in paths if not p.exists()]
+    if missing:
+        raise FileNotFoundError(f"Source image missing on disk: {missing[0]}")
+    bodies = await article_writer.write_article(
+        paths,
+        images,
         mode=mode,
         series_name=series_name,
+        notes=user_notes,
         parent_series=parent_series,
         has_singulart=bool(singulart_links),
-        title_hints=title_hints,
-        alt_texts=alt_texts,
-        notes_list=notes_list,
-        user_notes=user_notes,
-        artist_mode=artist_mode,
         video_descriptions=_video_descriptions_for_prompt(videos),
-        video_frame_jpgs=await _extract_video_frame_samples(videos),
+        video_frames=await _extract_video_frame_samples(videos),
+        languages=selected,
+        progress=progress,
+        siblings=await article_facts.prompt_siblings(db, images),
     )
 
     group_id = uuid.uuid4()
@@ -303,7 +303,7 @@ async def generate_site_article(
             "mode":             mode,
             "meta_description": block.get("meta_description") or "",
             "focus_keyphrase":  block.get("focus_keyphrase") or "",
-            "og_image_idea":    block.get("og_image_idea") or "",
+            "review":           block.get("review") or [],
         })
     await db.commit()
 
@@ -343,20 +343,216 @@ def list_drafts() -> list[dict]:
                 continue
             if _frontmatter_value(files[0], "draft") != "true":
                 continue
+            texts = [path.read_text(encoding="utf-8") for path in files]
             drafts.append({
                 "category":  category,
                 "key":       folder.name,
                 "title":     _frontmatter_value(files[0], "title") or folder.name,
                 "languages": [path.stem for path in files],
                 "folder":    str(folder),
+                # Open questions block publishing; the editor answers them.
+                "todos":     sum(len(_TODO.findall(text)) for text in texts),
+                "review":    sum(len(_read_fields(_split_post(text)[0])[1]) for text in texts),
             })
     return drafts
 
 
-def _run_command(arguments: list[str]) -> None:
+# ── Editing a draft ─────────────────────────────────────────────────────────
+# The editor in the articles tool reads and writes the Markdown files line by
+# line: only the fields below, the review list and the body change. Everything
+# else in the frontmatter (slug, cover, tags, flags, hand-added keys) stays as
+# it is, byte for byte.
+
+EDITABLE_FIELDS = ("title", "displayTitle", "excerpt", "seoDescription", "focusKeyword", "coverAlt")
+_REVIEW = "artRiumReview"
+
+
+class DraftChanged(Exception):
+    """The files changed on disk since the editor loaded them."""
+
+
+def _split_post(text: str) -> tuple[list[str], str]:
+    """Frontmatter lines (without the --- fences) and the body."""
+    text = text.replace("\r\n", "\n")
+    match = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
+    if not match:
+        raise ValueError("No frontmatter")
+    return match.group(1).split("\n"), text[match.end():].lstrip("\n")
+
+
+def _yaml_string(raw: str) -> str:
+    raw = raw.strip()
+    if raw.startswith('"'):
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError:
+            return raw.strip('"')
+    return raw.strip("'")
+
+
+def _read_fields(head: list[str]) -> tuple[dict[str, str], list[str]]:
+    fields: dict[str, str] = {}
+    review: list[str] = []
+    in_review = False
+    for line in head:
+        if in_review and line.startswith("  - "):
+            review.append(_yaml_string(line[4:]))
+            continue
+        in_review = False
+        key, sep, value = line.partition(":")
+        if not sep or line.startswith((" ", "\t")):
+            continue
+        if key == _REVIEW:
+            in_review = True
+        elif key in EDITABLE_FIELDS:
+            fields[key] = _yaml_string(value)
+    return fields, review
+
+
+def _write_fields(head: list[str], fields: dict[str, str], review: list[str]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    skipping = False
+    for line in head:
+        if skipping and line.startswith("  - "):
+            continue
+        skipping = False
+        key = line.partition(":")[0]
+        if key == _REVIEW and not line.startswith(" "):
+            skipping = True          # written again at the end
+            continue
+        if key in fields and not line.startswith(" "):
+            seen.add(key)
+            if fields[key]:
+                out.append(f"{key}: {json.dumps(fields[key], ensure_ascii=False)}")
+            continue                 # an emptied field is left out, like frontmatter() does
+        out.append(line)
+    for key in EDITABLE_FIELDS:      # fields the file did not have yet
+        if key in fields and key not in seen and fields[key]:
+            out.append(f"{key}: {json.dumps(fields[key], ensure_ascii=False)}")
+    if review:
+        out.append(f"{_REVIEW}:")
+        out.extend(f"  - {json.dumps(item, ensure_ascii=False)}" for item in review)
+    return out
+
+
+def _draft_files(category: str, key: str) -> list[Path]:
+    """The files of a draft this tool wrote, or an error saying why not."""
+    files = _post_files(category, key)
+    if not files:
+        raise FileNotFoundError(f"No post at {category}/{key}")
+    if not _frontmatter_value(files[0], "artRiumGroup"):
+        raise ValueError(f"{category}/{key} was not written by this tool")
+    live = [path.name for path in files if _frontmatter_value(path, "draft") != "true"]
+    if live:
+        raise ValueError(f"{category}/{key} is live ({', '.join(live)}), only drafts can be edited here")
+    return files
+
+
+def _version(files: list[Path]) -> str:
+    digest = hashlib.sha256()
+    for path in files:
+        digest.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()[:16]
+
+
+def read_draft(category: str, key: str) -> dict:
+    """A draft for the editor: per language its fields, review notes and body."""
+    files = _draft_files(category, key)
+    languages: dict[str, dict] = {}
+    for path in files:
+        head, body = _split_post(path.read_text(encoding="utf-8"))
+        fields, review = _read_fields(head)
+        slug = _frontmatter_value(path, "slug") or key
+        languages[path.stem] = {
+            "fields": fields,
+            "review": review,
+            "body":   body,
+            "url":    public_url(category, path.stem, slug),
+        }
+    return {"category": category, "key": key, "version": _version(files), "languages": languages}
+
+
+def _clean_field(value: Any) -> str:
+    return " ".join(str(value or "").split())
+
+
+async def save_draft(category: str, key: str, version: str, languages: dict[str, dict]) -> dict:
+    """Write the editor's changes back. Refuses when the files changed since
+    `version` was read (edited elsewhere in the meantime)."""
+    async with _deploy_lock:        # a publish or preview build must not read half-written files
+        files = _draft_files(category, key)
+        if _version(files) != version:
+            raise DraftChanged(f"{category}/{key} changed on disk since the editor opened it")
+        by_lang = {path.stem: path for path in files}
+        unknown = [lang for lang in languages if lang not in by_lang]
+        if unknown:
+            raise ValueError(f"{category}/{key} has no {', '.join(unknown)} version")
+
+        new_texts: dict[Path, str] = {}
+        for lang, change in languages.items():
+            path = by_lang[lang]
+            head, body = _split_post(path.read_text(encoding="utf-8"))
+            fields = {k: _clean_field(v) for k, v in (change.get("fields") or {}).items() if k in EDITABLE_FIELDS}
+            if "title" in fields and not fields["title"]:
+                raise ValueError(f"{lang}: the title must not be empty")
+            review = change.get("review")
+            review = _read_fields(head)[1] if review is None else [_clean_field(item) for item in review if _clean_field(item)]
+            new_body = change.get("body")
+            new_body = body if new_body is None else new_body.replace("\r\n", "\n").strip("\n")
+            head = _write_fields(head, fields, review)
+            new_texts[path] = "---\n" + "\n".join(head) + "\n---\n\n" + new_body.rstrip() + "\n"
+
+        for path, text in new_texts.items():
+            path.write_text(text, encoding="utf-8", newline="\n")
+    logger.info("Saved draft %s/%s (%s)", category, key, ", ".join(languages))
+    return read_draft(category, key)
+
+
+def deleted_drafts_dir() -> Path:
+    return settings.storage_dir / "deleted_drafts"
+
+
+async def delete_draft(db: AsyncSession, category: str, key: str) -> Path:
+    """Take a draft out of the site. The folder is moved, not erased, to
+    storage/deleted_drafts/<time>-<category>-<key>/, so a wrong click can be
+    undone by moving it back. Live posts and posts this tool did not write
+    stay untouched."""
+    def check() -> tuple[Path, str]:
+        files = _post_files(category, key)
+        if not files:
+            raise FileNotFoundError(f"No post at {category}/{key}")
+        group = _frontmatter_value(files[0], "artRiumGroup")
+        if not group:
+            raise ValueError(f"{category}/{key} was not written by this tool")
+        live = [path.name for path in files if _frontmatter_value(path, "draft") != "true"]
+        if live:
+            raise ValueError(f"{category}/{key} is live ({', '.join(live)}), only drafts can be deleted here")
+        return files[0].parent, group
+
+    # Under the deploy lock: a publish or preview build must not see the
+    # folder half moved, and a publish that ran first has made it live.
+    async with _deploy_lock:
+        folder, group = check()
+        target = deleted_drafts_dir() / f"{datetime.now():%Y%m%d-%H%M%S}-{category}-{key}"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(shutil.move, str(folder), str(target))
+
+    await db.execute(
+        delete(Article)
+        .where(Article.translation_group_id == uuid.UUID(group))
+        .where(Article.status == "draft")
+    )
+    await db.commit()
+    logger.info("Deleted draft %s/%s (moved to %s)", category, key, target)
+    return target
+
+
+def _run_command(arguments: list[str], env: dict[str, str] | None = None) -> None:
     done = subprocess.run(
         arguments,
         cwd=settings.site_repo_dir,
+        env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -392,6 +588,9 @@ async def publish_post(db: AsyncSession, category: str, key: str) -> None:
     group = _frontmatter_value(files[0], "artRiumGroup")
     if not group:
         raise ValueError(f"{category}/{key} was not written by this tool")
+    open_questions = [path.name for path in files if _TODO.search(path.read_text(encoding="utf-8"))]
+    if open_questions:
+        raise ValueError(f"{category}/{key} still has open [TODO: …] questions in {', '.join(open_questions)}. Answer them in the text first.")
 
     _set_draft(files, False)
     try:

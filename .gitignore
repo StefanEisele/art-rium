@@ -34,3 +34,6 @@ Thumbs.db
 
 # Claude Code
 .claude/
+
+# Personal documentation (Word), kept local: this repository is public
+creativa/*.docx

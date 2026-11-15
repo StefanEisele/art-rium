@@ -1,0 +1,78 @@
+{
+  "S01": {
+    "id": "5b0b9de8-e065-4fc8-b41a-cc49a66aad0f",
+    "title": "EE 01 The Leap (loop)"
+  },
+  "T01-02": {
+    "id": "682a2ddc-3159-4f20-b455-55bb3e144337",
+    "title": "EE 01\u219202 The Leap \u2192 Diffusion"
+  },
+  "S02": {
+    "id": "bc6ded31-44ae-4c8e-9fda-8db0c70b6459",
+    "title": "EE 02 Diffusion (loop)"
+  },
+  "T02-03": {
+    "id": "19b6a8b0-3271-45b8-9d8d-7a7f78f97bf0",
+    "title": "EE 02\u219203 Diffusion \u2192 The Multitude"
+  },
+  "S03": {
+    "id": "70a2cd0f-f502-41c0-9663-c462161b1209",
+    "title": "EE 03 The Multitude (loop)"
+  },
+  "T03-04": {
+    "id": "1e659800-fa00-4991-ae87-2a594b46a920",
+    "title": "EE 03\u219204 The Multitude \u2192 Resignation"
+  },
+  "S04": {
+    "id": "4f24c3f5-e76e-40b1-b666-4be694b63e59",
+    "title": "EE 04 Resignation (loop)"
+  },
+  "T04-05": {
+    "id": "b8b97d75-fcbb-4c41-b062-bad155dd0f8c",
+    "title": "EE 04\u219205 Resignation \u2192 Composition"
+  },
+  "S05": {
+    "id": "581a165a-a039-4dc4-ae93-256d30d7f1e5",
+    "title": "EE 05 Composition (loop)"
+  },
+  "T05-06": {
+    "id": "5e30d359-ea37-4c2a-968c-8a8f936654b6",
+    "title": "EE 05\u219206 Composition \u2192 Suspension"
+  },
+  "S06": {
+    "id": "f22d579a-20ef-4416-832f-ffbe050a0116",
+    "title": "EE 06 Suspension (loop)"
+  },
+  "T06-07": {
+    "id": "63053670-40db-49cd-804b-4856cd946e91",
+    "title": "EE 06\u219207 Suspension \u2192 One Decision Apart"
+  },
+  "S07": {
+    "id": "5eaaf22b-8c45-4511-b5b2-3ab7183e384b",
+    "title": "EE 07 One Decision Apart (loop)"
+  },
+  "T07-08": {
+    "id": "e9409458-d0dd-4222-b03b-48fe98eba61f",
+    "title": "EE 07\u219208 One Decision Apart \u2192 The Column"
+  },
+  "S08": {
+    "id": "0459d1bb-681b-426f-a773-6da7eade4a29",
+    "title": "EE 08 The Column (loop)"
+  },
+  "T08-09": {
+    "id": "ae0d3a55-beb8-4c5e-b15f-674733cf42fb",
+    "title": "EE 08\u219209 The Column \u2192 Shelter"
+  },
+  "S09": {
+    "id": "d7c82958-02cc-41bd-9338-c0ee389b36d7",
+    "title": "EE 09 Shelter (loop)"
+  },
+  "T09-10": {
+    "id": "5ecead96-009a-443a-8d73-8cd68d177029",
+    "title": "EE 09\u219210 Shelter \u2192 Aftermath"
+  },
+  "S10": {
+    "id": "7f4a9741-0076-4ada-91bd-b4293996ad70",
+    "title": "EE 10 Aftermath (loop)"
+  }
+}

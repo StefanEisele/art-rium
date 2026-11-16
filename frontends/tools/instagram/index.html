@@ -484,6 +484,12 @@
     .handover-kind { font-size: 12px; color: var(--text-dim); }
     .handover-thumbs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
     .handover-thumbs::-webkit-scrollbar { display: none; }
+    .ho-thumb { position: relative; flex-shrink: 0; }
+    .ho-num {
+      position: absolute; left: 4px; top: 4px; min-width: 18px; height: 18px; padding: 0 4px;
+      border-radius: 9px; background: rgba(13,17,19,0.78); color: #ebe6dd;
+      font-family: var(--font-mono); font-size: 11px; line-height: 18px; text-align: center;
+    }
     .handover-thumbs img, .handover-thumbs .thumb-placeholder {
       width: 64px; height: 64px; object-fit: cover; flex-shrink: 0;
       border-radius: var(--radius-sm); background: var(--surface2);
@@ -1239,6 +1245,7 @@
       <button class="primary wide" id="detail-ho-share">Dateien laden</button>
       <button class="done wide" id="detail-handed">Als in Instagram geplant abhaken</button>
     </div>
+    <div class="handover-hint" id="detail-ho-hint" style="display:none"></div>
     <div class="handover-error" id="detail-ho-err" style="display:none"></div>
     <div class="detail-actions" id="detail-secondary-actions">
       <button class="detail-btn mark-posted" id="detail-mark-posted" onclick="markPosted()">Mark as Posted</button>
@@ -2888,7 +2895,10 @@ function openDetail(post) {
   if (isHandover && isScheduled) {
     const shareBtn = $('detail-ho-share');
     const loaded = handoverFiles.has(post.id);
-    shareBtn.textContent = loaded ? 'An Instagram teilen' : 'Dateien laden';
+    shareBtn.textContent = loaded ? shareLabel(handoverFiles.get(post.id).length) : 'Dateien laden';
+    const nParts = post.kind === 'reel' ? 1 : (post.media || []).length;
+    $('detail-ho-hint').innerHTML = nParts > 1 ? CAROUSEL_HINT(nParts) : '';
+    $('detail-ho-hint').style.display = nParts > 1 ? '' : 'none';
     shareBtn.onclick = () => (handoverFiles.has(post.id)
       ? shareHandover(post.id, shareBtn, 'detail-ho-err')
       : loadHandover(post.id, shareBtn, 'detail-ho-err'));
@@ -3326,10 +3336,12 @@ function handoverCardHTML(p) {
   const thumbs = isReel
     ? (p.reel_videos || []).map(v => v.thumb_url ? withAuth(v.thumb_url) : null)
     : (p.media || []).map(m => m.thumb_url ? withAuth(m.thumb_url) : null);
-  const thumbHTML = thumbs.map(t => t
-    ? `<img src="${t}" alt="">`
-    : `<div class="thumb-placeholder">🎬</div>`).join('');
   const n = isReel ? 1 : (p.media || []).length;
+  // Numbered on a carousel: in Instagram's picker the pictures are tapped in
+  // carousel order, and the numbers say which one is which.
+  const thumbHTML = thumbs.map((t, i) => `<div class="ho-thumb">${t
+    ? `<img src="${t}" alt="">`
+    : `<div class="thumb-placeholder">🎬</div>`}${n > 1 ? `<span class="ho-num">${i + 1}</span>` : ''}</div>`).join('');
   const kind = isReel
     ? `Reel · ${(p.reel_video_ids || []).length} Clip${(p.reel_video_ids || []).length === 1 ? '' : 's'} → 1 Video`
     : (n > 1 ? `Karussell · ${n} Teile` : ((p.media || [])[0]?.kind === 'video' ? 'Video' : 'Bild'));
@@ -3347,13 +3359,14 @@ function handoverCardHTML(p) {
       <div class="handover-thumbs">${thumbHTML}</div>
       <div class="handover-caption">${p.caption ? escHtml(p.caption) : '<em>Keine Caption</em>'}</div>
       ${facts.length ? `<div class="handover-facts">${facts.join('')}</div>` : ''}
+      ${n > 1 ? `<div class="handover-hint">${CAROUSEL_HINT(n)}</div>` : ''}
       <div class="handover-error" id="ho-err-${p.id}" style="display:none"></div>
       <div class="handover-actions">
         <button onclick="copyHandoverCaption('${p.id}')" ${p.caption ? '' : 'disabled'}>Caption kopieren</button>
         <button onclick="copyHandoverCollabs('${p.id}')" ${p.collaborators?.length ? '' : 'disabled'}>Partner kopieren</button>
         <button class="primary wide" id="ho-share-${p.id}"
                 onclick="${loaded ? `shareHandover('${p.id}')` : `loadHandover('${p.id}')`}">
-          ${loaded ? 'An Instagram teilen' : 'Dateien laden'}</button>
+          ${loaded ? shareLabel(handoverFiles.get(p.id).length) : 'Dateien laden'}</button>
         <button class="done wide" onclick="markHandedOver('${p.id}')">Als in Instagram geplant abhaken</button>
       </div>
     </div>`;
@@ -3402,6 +3415,16 @@ async function copyHandoverCollabs(id) {
 // vanish from the list before it ever reached Instagram).
 const handoverShared = new Set();
 
+// Measured on the iPhone (2026-11-17): from Safari, Instagram only shows up
+// in the share sheet for a SINGLE file — with several it is missing, while
+// the same pictures shared from the Photos app do form a carousel. So a
+// carousel goes through Photos: the sheet's "Save N items", then Instagram's
+// own multi-select. A single picture, video or reel is shared straight in.
+const shareLabel = (n) => n > 1 ? `In Fotos sichern (${n})` : 'An Instagram teilen';
+const CAROUSEL_HINT = (n) =>
+  `Karussell: Instagram nimmt aus Safari nur eine Datei an. Im Teilen-Menü „${n} Objekte sichern“ wählen, `
+  + 'dann in Instagram + → Mehrere auswählen und die Bilder in der Reihenfolge der Nummern antippen.';
+
 function setHandoverError(errId, msg) {
   const el = $(errId);
   if (!el) return;
@@ -3426,7 +3449,7 @@ async function loadHandover(id, btn = $(`ho-share-${id}`), errId = `ho-err-${id}
       out.push(new File([blob], `art-rium-${String(f.index + 1).padStart(2, '0')}.${ext}`, { type: f.mime }));
     }
     handoverFiles.set(id, out);
-    btn.textContent = 'An Instagram teilen';
+    btn.textContent = shareLabel(out.length);
     btn.onclick = () => shareHandover(id, btn, errId);
   } catch (e) {
     btn.textContent = 'Dateien laden';

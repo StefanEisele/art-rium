@@ -17,9 +17,9 @@ A: die LoRAs greifen gut, die Prompts sind recht kurz. Der Stil der Trainings er
 <example_output>
 Two faces grow out of a curtain, joined at the cheek. A woman stands under an orange hood, barefoot, eyes closed. A man has a bowl for a head. Out of grit grows a flower on a black stem. Four of the six images come from one prompt with no subject.
 
-That prompt is my fixed style template and a string of digits that means nothing. No person, no object, no place. I wanted to see what comes when I name nothing. I set style, colour and the LoRAs, and left only the subject open. Two of the LoRAs are my own: Rust Orange and Dim Blue, and Art Vision v3, which I trained on 46 images picked from my archive. I ran the prompt 20 to 30 times and kept four.
+That prompt is my fixed style template and a string of digits that means nothing. No person, no object, no place. I wanted to see what comes when I name nothing. I set style, colour and the LoRAs, and left only the subject open. Two of the LoRAs are my own: Rust Orange and Dim Blue, and Art Vision v3, which I trained on 46 images from my archive. I ran the prompt 20 to 30 times and kept four.
 
-The prompt had no subject. The images have one anyway, and it comes from what I fixed. The template asks for a psychologically charged conceptual photograph in rust orange and dim blue. My prompts are short, so the LoRAs get room, and they bring the mood of the images I trained them on. Images 2 and 3 share every setting except the seed. So do 4 and 5. The seed changed the subject. Light and colour stayed.
+The prompt had no subject. The images have one anyway, and it comes from what I fixed. My template asks for a psychologically charged conceptual photograph in rust orange and dim blue. My prompts are short, so the LoRAs get room, and they bring the mood of the images I trained them on. Images 2 and 3 share every setting except the seed. So do 4 and 5. The seed changed the subject. Light and colour stayed.
 
 Only the first and the last image had a subject in the prompt. One asked for a door merging with a person in a wave of foaming plastic film. The other asked for something "hovering disruptively". The model hung orange shapes like upturned umbrellas on strings above cars by the sea.
 

@@ -8,12 +8,18 @@ Q: Wie ist die Ziffernfolge in den Prompts von Bild 2 bis 5 entstanden?
 A: zufällig getippt
 Q: Warum hast du statt eines Motivs nur Ziffern in den Prompt gesetzt?
 A: wollte sehen, was ohne Motiv kommt
+Q: Wie viele Bilder hast du aus dem Prompt ohne Motiv erzeugt, und wie viele hast du behalten?
+A: um die 20-30, vier behalten
+Q: Woher kommt das Motiv in den Bildern, wenn der Prompt keines nennt?
+A: die LoRAs greifen gut, die Prompts sind recht kurz. Der Stil der Trainings erfüllt die Emotion der Bilder
 </beispiel_eingabe>
 
 <beispiel_ausgabe>
-Zwei Gesichter wachsen aus einem Vorhang, an der Wange verbunden. Eine Frau steht unter einer orangen Kapuze, barfuß, die Augen geschlossen. Eine Blume auf schwarzem Stiel wächst aus Kies. Auf einem Beistelltisch in einem blauen Raum steht eine Tasse. Im Feld darunter hat ein Mann eine Schale als Kopf. Nichts davon habe ich verlangt. Vier der sechs Bilder stammen aus einem Prompt ohne Motiv.
+Zwei Gesichter wachsen aus einem Vorhang, an der Wange verbunden. Eine Frau steht unter einer orangen Kapuze, barfuß, die Augen geschlossen. Ein Mann hat eine Schale als Kopf. Eine Blume auf schwarzem Stiel wächst aus Kies. Vier der sechs Bilder stammen aus einem Prompt ohne Motiv.
 
-Er besteht aus meiner festen Stilvorlage und einer Ziffernfolge, die ich zufällig getippt habe, #28383827272837272636372. Keine Person, kein Gegenstand, kein Ort. Ich wollte sehen, was kommt, wenn ich nichts benenne. Stil, Farbe und LoRAs habe ich festgelegt, offen blieb nur das Motiv. Die Vorlage setzt den Ton: eine psychologisch aufgeladene Konzeptfotografie, surreal, in Rostorange und gedämpftem Blau. Den Rest liefern Z-Image Turbo und die gestapelten LoRAs. Zwei davon sind meine eigenen: Rust Orange and Dim Blue und Art Vision v3, trainiert auf 46 Bildern aus meinem Archiv. Bild 2 und 3 teilen jede Einstellung außer dem Seed, Bild 4 und 5 ebenso.
+Er besteht aus meiner festen Stilvorlage und einer Ziffernfolge ohne Bedeutung. Keine Person, kein Gegenstand, kein Ort. Ich wollte sehen, was kommt, wenn ich nichts benenne. Stil, Farbe und LoRAs habe ich festgelegt, offen blieb nur das Motiv. Zwei der LoRAs sind meine eigenen: Rust Orange and Dim Blue und Art Vision v3, trainiert auf 46 Bildern aus meinem Archiv. Ich habe den Prompt 20- bis 30-mal laufen lassen und vier Bilder behalten.
+
+Im Prompt stand kein Motiv. In den Bildern ist trotzdem eines, und es kommt aus dem, was ich festgelegt hatte. Die Vorlage verlangt eine psychologisch aufgeladene Konzeptfotografie in Rostorange und gedämpftem Blau. Meine Prompts sind kurz, also haben die LoRAs viel Raum, und sie bringen die Stimmung ihrer Trainingsbilder mit. Bild 2 und 3 teilen jede Einstellung außer dem Seed, Bild 4 und 5 ebenso. Der Seed hat das Motiv gewechselt, Licht und Farbe sind geblieben.
 
 Nur das erste und das letzte Bild hatten ein Motiv im Prompt. Das eine verlangte eine Tür, die mit einem Menschen verschmilzt, in einer Welle aus schäumender Folie. Das andere verlangte etwas, das „störend schwebt“. Daraus hat das Modell orange Formen wie umgedrehte Schirme gemacht, die an Schnüren über Autos am Meer hängen.
 

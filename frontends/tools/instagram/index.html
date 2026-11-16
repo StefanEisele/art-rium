@@ -3415,15 +3415,15 @@ async function copyHandoverCollabs(id) {
 // vanish from the list before it ever reached Instagram).
 const handoverShared = new Set();
 
-// Measured on the iPhone (2026-11-17): from Safari, Instagram only shows up
-// in the share sheet for a SINGLE file — with several it is missing, while
-// the same pictures shared from the Photos app do form a carousel. So a
-// carousel goes through Photos: the sheet's "Save N items", then Instagram's
-// own multi-select. A single picture, video or reel is shared straight in.
-const shareLabel = (n) => n > 1 ? `In Fotos sichern (${n})` : 'An Instagram teilen';
+// On the iPhone (2026-11-17) Instagram was first missing from Safari's share
+// sheet for several files and offered only for one; on a later try the same
+// carousel shared straight in. Not reliable either way, so a carousel names
+// both routes: Instagram first, and "Save N items" + Instagram's own
+// multi-select (in the numbered order) when it is missing.
+const shareLabel = (n) => n > 1 ? `Teilen (${n})` : 'An Instagram teilen';
 const CAROUSEL_HINT = (n) =>
-  `Karussell: Instagram nimmt aus Safari nur eine Datei an. Im Teilen-Menü „${n} Objekte sichern“ wählen, `
-  + 'dann in Instagram + → Mehrere auswählen und die Bilder in der Reihenfolge der Nummern antippen.';
+  'Karussell: im Teilen-Menü Instagram wählen. Fehlt Instagram dort, '
+  + `„${n} Objekte sichern“ und in Instagram + → Mehrere auswählen, in der Reihenfolge der Nummern.`;
 
 function setHandoverError(errId, msg) {
   const el = $(errId);

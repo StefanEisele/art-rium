@@ -121,3 +121,27 @@ async def test_an_unassigned_reel_still_reproduces_the_original_failure(db):
     await db.flush()
     with pytest.raises(MissingGreenlet):
         await ensure_post_crops(post, db)
+
+
+async def test_the_handover_path_round_trips_and_the_status_check_still_bites(db):
+    """handed_over and music_note exist in the schema (migration f8a9b0c1d2e3);
+    the CHECK still refuses a status nobody defined."""
+    from sqlalchemy.exc import IntegrityError
+
+    post = _reel_row()
+    post.media = []
+    post.dispatch_target = "handover"
+    post.status = "handed_over"
+    post.music_note = "ruhiges Piano, ohne Gesang"
+    db.add(post)
+    await db.commit()
+    await db.refresh(post)
+    assert (post.status, post.music_note) == ("handed_over", "ruhiges Piano, ohne Gesang")
+
+    bad = _reel_row()
+    bad.media = []
+    bad.status = "handed"
+    db.add(bad)
+    with pytest.raises(IntegrityError):
+        await db.commit()
+    await db.rollback()

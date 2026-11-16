@@ -67,7 +67,7 @@ async def schedule_reel(post_id: uuid.UUID) -> tuple[ScheduleStatus, str | None]
 
     async with AsyncSessionLocal() as db:
         post = await db.get(InstagramPost, post_id)
-        if not post or post.status != "scheduled":
+        if not post or post.status != "scheduled" or post.dispatch_target == "handover":
             return "skipped", None
         reel = find_companion(post, "reel")
         if not reel or reel.delay_minutes is None:

@@ -168,6 +168,11 @@ async def _load_post_snapshot(post_id: uuid.UUID) -> _Snapshot | None:
         post = await db.get(InstagramPost, post_id)
         if not post or post.status != "scheduled":
             return None
+        # A handover post is finished in the Instagram app, never through the
+        # Graph API — the one gate both schedule_feed and publish_feed pass.
+        if post.dispatch_target == "handover":
+            logger.warning("Graph publish refused for handover post %s", post_id)
+            return None
         # Refresh the crops before reading the media list: an image enhanced
         # after this post was scheduled has a newer source than its baked crop,
         # and load_media_refs would otherwise hand out the stale one.

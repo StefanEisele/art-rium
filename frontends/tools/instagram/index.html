@@ -467,6 +467,48 @@
     .collab-input::placeholder { color: var(--text-dim); }
     .collab-input:disabled { opacity: 0.55; cursor: not-allowed; }
     .collab-hint { font-size: 12px; color: var(--text-dim); margin-top: 5px; }
+
+    /* ── Handover: posts finished and scheduled in the Instagram app ──
+       One card per post. The phone works down the list: copy the caption,
+       load the files, share them into Instagram, add music and partners
+       there, schedule at the time shown, tick it off. */
+    #handover-section { padding: 16px 16px 4px; }
+    .handover-hint { font-size: 12.5px; color: var(--text-dim); margin: -4px 0 12px; line-height: 1.45; }
+    .handover-card {
+      border: 1px solid var(--border); border-radius: var(--radius-lg);
+      background: var(--surface); padding: 12px; margin-bottom: 10px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .handover-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .handover-when { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+    .handover-kind { font-size: 12px; color: var(--text-dim); }
+    .handover-thumbs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .handover-thumbs::-webkit-scrollbar { display: none; }
+    .handover-thumbs img, .handover-thumbs .thumb-placeholder {
+      width: 64px; height: 64px; object-fit: cover; flex-shrink: 0;
+      border-radius: var(--radius-sm); background: var(--surface2);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .handover-caption {
+      font-size: 13px; line-height: 1.45; white-space: pre-wrap;
+      max-height: 6.2em; overflow: hidden; color: var(--text);
+    }
+    .handover-facts { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text-dim); }
+    .handover-facts b { font-weight: 500; color: var(--text); }
+    .handover-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .handover-actions .wide { grid-column: 1 / -1; }
+    .handover-actions button {
+      font-family: var(--font-mono); font-size: 12.5px; padding: 10px 8px;
+      border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+      background: var(--surface2); color: var(--text); cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .handover-actions button.primary {
+      border-color: var(--action-line); color: var(--action-ink); background: var(--action-bg);
+    }
+    .handover-actions button.done { border-color: var(--green); color: var(--green); background: transparent; }
+    .handover-actions button:disabled { opacity: 0.55; cursor: default; }
+    .handover-error { font-size: 12px; color: var(--red); }
     .collab-warning { font-size: 12px; color: #d08a2e; margin-top: 4px; }
 
     /* Offset scheduling row */
@@ -855,6 +897,12 @@
 
   <!-- ── Timeline ── -->
   <main id="main-scroll">
+    <div id="handover-section" style="display:none">
+      <div class="section-label">Zur Übergabe</div>
+      <div class="handover-hint">Pro Post: Caption kopieren, Dateien laden, an Instagram teilen.
+        In der App Musik und Partner hinzufügen und zur angegebenen Zeit planen, dann abhaken.</div>
+      <div id="handover-list"></div>
+    </div>
     <div id="timeline-section">
       <div class="section-label">Scheduled Posts</div>
       <div id="timeline-list">
@@ -873,6 +921,15 @@
         <button id="mode-feed" class="active" onclick="setMode('feed')">Beitrag</button>
         <button id="mode-reel"           onclick="setMode('reel')">Reel</button>
       </div>
+
+      <!-- Route: art-rium publishes it (Graph API / Pi), or it is handed to the
+           phone and finished in the Instagram app (library music, more
+           partners, the app's editor). -->
+      <div class="mode-toggle" id="route-toggle">
+        <button id="route-auto" class="active" onclick="setRoute('auto')">Automatisch</button>
+        <button id="route-handover"            onclick="setRoute('handover')">📱 Übergabe</button>
+      </div>
+      <div class="images-hint" id="route-hint"></div>
 
       <!-- Selected media strip (feed mode) — mixed images + videos -->
       <div id="feed-images-wrap">
@@ -923,12 +980,18 @@
                autocapitalize="none" autocorrect="off" spellcheck="false"
                placeholder="Collaborators — @username, @username">
         <div class="delay-chips collab-chip-row" id="collab-chips"></div>
-        <div class="collab-hint">Up to 3 public accounts, invited as co-authors. They must accept before the post shows on their profile. Not available on stories.</div>
+        <div class="collab-hint" id="collab-hint">Up to 3 public accounts, invited as co-authors. They must accept before the post shows on their profile. Not available on stories.</div>
         <!-- Shown only while the field is empty. A cloud-scheduled post reaches
              the Pi within seconds of being created and the collaborators are
              baked into the container there, so this is genuinely the last
              moment they can be set. -->
         <div class="collab-warning" id="collab-warning">Keine Coop-Partner — nach dem Anlegen nicht mehr änderbar.</div>
+      </div>
+
+      <!-- Handover only: what to add in the app. -->
+      <div id="music-note-wrap" style="display:none">
+        <input class="collab-input" id="music-note-input" type="text"
+               placeholder="Musik in der App — z. B. ruhiges Piano, ohne Gesang">
       </div>
 
       <!-- Offset scheduling -->
@@ -943,7 +1006,7 @@
            post; the Pi outpost handles them once Cloud-Schedule is enabled.
            Folded: most posts ship without companions, and the summary line
            says what is set without opening it. -->
-      <details class="fold">
+      <details class="fold" id="companion-fold">
         <summary>
           <span class="fold-title">Story &amp; Reel</span>
           <span class="fold-value" id="companion-summary">Story off · Reel off</span>
@@ -1110,6 +1173,11 @@
       <div class="collab-hint" id="detail-collab-hint">Up to 3 public accounts, invited as co-authors.</div>
     </div>
 
+    <div id="detail-music-wrap" style="display:none">
+      <input class="collab-input" id="detail-music-note" type="text"
+             placeholder="Musik in der App — z. B. ruhiges Piano, ohne Gesang">
+    </div>
+
     <!-- Companion delay selectors (only for scheduled posts) -->
     <details class="fold" id="detail-companion-section" style="display:none">
       <summary>
@@ -1159,6 +1227,8 @@
     <div class="detail-actions">
       <button class="detail-btn save" onclick="saveDetail()">Save</button>
       <button class="detail-btn post-now" id="detail-post-now" onclick="postNow()">Post Now</button>
+      <button class="detail-btn post-now" id="detail-handed" onclick="markHandedOver(state.activePost.id, true)" style="display:none">✓ Übergeben</button>
+      <button class="detail-btn save" id="detail-reopen" onclick="reopenHandover()" style="display:none">Zurück in die Übergabe</button>
     </div>
     <div class="detail-actions" id="detail-secondary-actions">
       <button class="detail-btn mark-posted" id="detail-mark-posted" onclick="markPosted()">Mark as Posted</button>
@@ -1216,7 +1286,18 @@ const state = {
   aiLabel: true,                 // overwritten by /framing-defaults on load
   detailFrameRatio: 'auto',
   detailAiLabel: false,
+  // Route of the new post: 'auto' = art-rium publishes (local Graph / Pi),
+  // 'handover' = finished in the Instagram app from the phone.
+  route: 'auto',
+  dispatchRowShown: false,       // probeOutpost() decided to show the cloud toggle
 };
+
+// Collaborator caps per route — the Graph API's 3, the app's own on handover.
+// Both server-fed by /framing-defaults.
+let MAX_COLLABS = 3;
+let HANDOVER_MAX_COLLABS = 20;
+const collabLimit = (dispatchTarget) => dispatchTarget === 'handover' ? HANDOVER_MAX_COLLABS : MAX_COLLABS;
+const newPostTarget = () => state.route === 'handover' ? 'handover' : (state.cloudDispatch ? 'outpost' : 'local');
 
 const MAX_REEL_VIDEOS = 4;
 
@@ -1242,7 +1323,7 @@ const fmtMonth = (iso) => {
   return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 };
 
-const statusLabel = (s) => ({ scheduled: 'Scheduled', posted: 'Posted', cancelled: 'Cancelled', failed: 'Failed' }[s] || s);
+const statusLabel = (s) => ({ scheduled: 'Scheduled', posted: 'Posted', cancelled: 'Cancelled', failed: 'Failed', handed_over: 'Übergeben' }[s] || s);
 const statusClass = (s) => `status-badge status-${s}`;
 
 const fmtTime = (iso) => {
@@ -1402,7 +1483,9 @@ function renderTimeline() {
 
       // Cloud marker = scheduled remotely (Instagram-native or via Pi outpost)
       let cloudMarker = '';
-      if (p.dispatch_target === 'outpost' && p.status !== 'posted' && p.status !== 'cancelled') {
+      if (p.dispatch_target === 'handover') {
+        cloudMarker = ' <span title="Übergabe: wird in der Instagram-App fertiggestellt und geplant">📱</span>';
+      } else if (p.dispatch_target === 'outpost' && p.status !== 'posted' && p.status !== 'cancelled') {
         const t = p.outpost_status === 'failed'
           ? 'Outpost dispatch failed — see error'
           : `Cloud-scheduled via Pi outpost (${p.outpost_status || 'pending'})`;
@@ -1439,6 +1522,7 @@ async function loadTimeline() {
     const r = await api('/api/instagram/posts');
     state.posts = await r.json();
     renderTimeline();
+    renderHandover();
   } catch (e) {
     ArtRium.toast('Failed to load posts', true);
   }
@@ -1492,11 +1576,11 @@ function updateScheduleBtn() {
 // remembered value would quietly override a server-side policy change about
 // AI disclosure, which is not a setting to be clever with.
 const IG_SESSION_KEYS = ['mode', 'selectedMedia', 'selectedReelVideos',
-                         'reelVideoId', 'reelVideo', 'frameRatio'];
+                         'reelVideoId', 'reelVideo', 'frameRatio', 'route'];
 
 const igSession = ArtRium.session('instagram', {
   version: 1,
-  fields: ['caption-input', 'collab-input', 'offset-days'],
+  fields: ['caption-input', 'collab-input', 'offset-days', 'music-note-input'],
   snapshot: () => Object.fromEntries(IG_SESSION_KEYS.map(k => [k, state[k]])),
   restore: (saved) => {
     for (const k of IG_SESSION_KEYS) if (saved[k] !== undefined) state[k] = saved[k];
@@ -1551,6 +1635,38 @@ function setMode(m) {
 
   updateScheduleBtn();
   _updateReelNudge?.();
+  applyRoute();
+}
+
+// ── Route: automatic vs. handover ─────────────────────────────────────────────
+function setRoute(r) {
+  if (r !== 'auto' && r !== 'handover') return;
+  state.route = r;
+  applyRoute();
+}
+
+/** Everything the route changes in the create form. Also called by setMode(),
+ *  since a reel's toggle state and the button label depend on both. */
+function applyRoute() {
+  const ho = state.route === 'handover';
+  $('route-auto').classList.toggle('active', !ho);
+  $('route-handover').classList.toggle('active', ho);
+  $('route-hint').textContent = ho
+    ? 'Wird nicht automatisch gepostet: Du gibst ihn am iPhone an Instagram weiter, fügst dort Musik und Partner hinzu und planst ihn in der App.'
+    : 'art-rium veröffentlicht zur geplanten Zeit. Musik nur, wenn sie schon im Video ist; höchstens 3 Partner.';
+  // Companions and the Pi toggle are automation; the app does both on handover.
+  $('companion-fold').style.display = ho ? 'none' : '';
+  $('dispatch-row').style.display = (!ho && state.dispatchRowShown) ? 'flex' : 'none';
+  $('music-note-wrap').style.display = ho ? '' : 'none';
+  $('collab-hint').textContent = ho
+    ? 'Partner trägst du in der App ein; diese Liste steht auf der Übergabe-Karte zum Kopieren.'
+    : 'Up to 3 public accounts, invited as co-authors. They must accept before the post shows on their profile. Not available on stories.';
+  const reel = state.mode === 'reel';
+  $('schedule-btn').textContent = ho
+    ? (reel ? 'Reel für Übergabe vorbereiten' : 'Für Übergabe vorbereiten')
+    : (reel ? 'Schedule Reel' : 'Schedule Post');
+  updateCollabWarning();
+  _updateReelNudge();
 }
 
 // ── Reel source videos (multi-pick) ───────────────────────────────────────────
@@ -1707,6 +1823,8 @@ async function loadFramingDefaults() {
     if (Array.isArray(d.collaborator_defaults)) {
       COLLAB_DEFAULTS = d.collaborator_defaults;
     }
+    if (d.max_collaborators) MAX_COLLABS = d.max_collaborators;
+    if (d.handover_max_collaborators) HANDOVER_MAX_COLLABS = d.handover_max_collaborators;
   } catch (e) { /* keep the built-in fallbacks */ }
   const box = $('ai-label-toggle');
   if (box) box.checked = state.aiLabel;
@@ -2420,10 +2538,19 @@ async function schedulePost() {
   try {
     let body;
     const collaborators = parseCollaborators($('collab-input').value);
-    if (collaborators.length > 3) {
-      ArtRium.toast('At most 3 collaborators per post', true);
+    const target = newPostTarget();
+    const handover = target === 'handover';
+    if (collaborators.length > collabLimit(target)) {
+      ArtRium.toast(`Höchstens ${collabLimit(target)} Partner auf diesem Weg`
+        + (handover ? '' : ' — mehr geht über „📱 Übergabe"'), true);
       return;
     }
+    // Companions are automation; on handover the app makes story and reel.
+    const companions = handover ? {} : {
+      story_delay_minutes: state.storyDelay,
+      companion_time:      state.companionTime,
+    };
+    const musicNote = handover ? ($('music-note-input').value.trim() || null) : null;
     if (state.mode === 'reel') {
       if (!state.selectedReelVideos.length) return;
       body = {
@@ -2432,9 +2559,10 @@ async function schedulePost() {
         caption:              $('caption-input').value.trim() || null,
         collaborators:        collaborators.length ? collaborators : null,
         scheduled_at:         state.computedDate,
-        story_delay_minutes:  state.storyDelay,
-        companion_time:       state.companionTime,
-        dispatch_target:      'outpost',     // reel-only is outpost-only
+        ...companions,
+        // Reel-only cannot go the local Graph path: the Pi, or the phone.
+        dispatch_target:      handover ? 'handover' : 'outpost',
+        music_note:           musicNote,
       };
     } else {
       if (state.selectedMedia.length === 0) return;
@@ -2450,11 +2578,13 @@ async function schedulePost() {
         caption:              $('caption-input').value.trim() || null,
         collaborators:        collaborators.length ? collaborators : null,
         scheduled_at:         state.computedDate,
-        reel_delay_minutes:   state.reelDelay,
-        story_delay_minutes:  state.storyDelay,
-        companion_time:       state.companionTime,
-        reel_video_id:        state.reelVideoId || null,
-        dispatch_target:      state.cloudDispatch ? 'outpost' : 'local',
+        ...companions,
+        ...(handover ? {} : {
+          reel_delay_minutes: state.reelDelay,
+          reel_video_id:      state.reelVideoId || null,
+        }),
+        dispatch_target:      target,
+        music_note:           musicNote,
       };
     }
     await api('/api/instagram/posts', {
@@ -2465,7 +2595,9 @@ async function schedulePost() {
     // Only after the post is accepted: a rejected one should not change what
     // the next form comes up with.
     rememberCollaborators(collaborators);
-    if (state.mode === 'reel') {
+    if (handover) {
+      ArtRium.toast('Liegt in „Zur Übergabe" bereit ✓');
+    } else if (state.mode === 'reel') {
       ArtRium.toast(`Reel (${state.selectedReelVideos.length} clip${state.selectedReelVideos.length > 1 ? 's' : ''}) scheduled ✓`);
     } else {
       const n = state.selectedMedia.length;
@@ -2489,6 +2621,7 @@ async function schedulePost() {
     state.frameRatio = 'auto';
     $('picker-grid').innerHTML = '';
     $('caption-input').value = '';
+    $('music-note-input').value = '';
     // Carried over rather than cleared — see COLLAB_MEMORY_KEY. The partners
     // are the same from post to post, and the one time they were not carried
     // over is the one time the post went out without them.
@@ -2509,7 +2642,7 @@ async function schedulePost() {
     ArtRium.toast(e.message || 'Failed to schedule', true);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Schedule Post';
+    applyRoute();          // restores the route- and mode-specific label
     updateScheduleBtn();
   }
 }
@@ -2694,11 +2827,14 @@ function openDetail(post) {
   document.querySelectorAll('#detail-collab-chips .collab-chip').forEach(btn => {
     btn.disabled = $('detail-collab').disabled;
   });
+  const isHandover = post.dispatch_target === 'handover';
   const collabHint = !isScheduled
     ? ''   // reason is obvious from the status badge
-    : post.outpost_id
-      ? 'Fixed once the post is handed to the Pi outpost — delete and recreate to change.'
-      : 'Up to 3 public accounts, invited as co-authors.';
+    : isHandover
+      ? 'Trägst du in der App ein; steht auf der Übergabe-Karte zum Kopieren.'
+      : post.outpost_id
+        ? 'Fixed once the post is handed to the Pi outpost — delete and recreate to change.'
+        : 'Up to 3 public accounts, invited as co-authors.';
   $('detail-collab-hint').textContent = collabHint;
   $('detail-collab-hint').style.display = collabHint ? '' : 'none';
 
@@ -2714,7 +2850,10 @@ function openDetail(post) {
   state.detailReelDelay     = post.reel_delay_minutes  ?? null;
   state.detailStoryDelay    = post.story_delay_minutes ?? null;
   state.detailCompanionTime = post.companion_time || '18:23';
-  $('detail-companion-section').style.display = isScheduled ? '' : 'none';
+  $('detail-companion-section').style.display = (isScheduled && !isHandover) ? '' : 'none';
+  $('detail-music-wrap').style.display = isHandover ? '' : 'none';
+  $('detail-music-note').value = post.music_note || '';
+  $('detail-music-note').disabled = !isScheduled;
   _syncChips('detail-reel-chips',  state.detailReelDelay);
   _syncChips('detail-story-chips', state.detailStoryDelay);
   $('detail-companion-time').value = state.detailCompanionTime;
@@ -2729,8 +2868,12 @@ function openDetail(post) {
 
   const isPosted = post.status === 'posted';
   const isFailed = post.status === 'failed';
-  $('detail-post-now').style.display    = isPosted ? 'none' : '';
-  $('detail-mark-posted').style.display = isPosted ? 'none' : '';
+  // A handover post is never published from here: no Post Now, no Mark as
+  // Posted — "Übergeben" is its done, and it can be taken back.
+  $('detail-post-now').style.display    = (isPosted || isHandover) ? 'none' : '';
+  $('detail-mark-posted').style.display = (isPosted || isHandover) ? 'none' : '';
+  $('detail-handed').style.display      = (isHandover && isScheduled) ? '' : 'none';
+  $('detail-reopen').style.display      = (isHandover && post.status === 'handed_over') ? '' : 'none';
   $('detail-retry-row').style.display = isFailed ? '' : 'none';
   $('detail-retry-btn').style.display = isFailed ? '' : 'none';
 
@@ -2754,18 +2897,23 @@ async function saveDetail() {
     if (state.activePost.status === 'scheduled') {
       // Skipped for outpost posts — the field is read-only there and sending it
       // unchanged is harmless, but omitting it keeps the 409 path unreachable.
+      const target = state.activePost.dispatch_target;
       if (!state.activePost.outpost_id) {
         const collaborators = parseCollaborators($('detail-collab').value);
-        if (collaborators.length > 3) {
-          ArtRium.toast('At most 3 collaborators per post', true);
+        if (collaborators.length > collabLimit(target)) {
+          ArtRium.toast(`Höchstens ${collabLimit(target)} Partner auf diesem Weg`, true);
           return;
         }
         patchBody.collaborators = collaborators.length ? collaborators : null;
       }
-      patchBody.reel_delay_minutes  = state.detailReelDelay;
-      patchBody.story_delay_minutes = state.detailStoryDelay;
-      patchBody.companion_time      = state.detailCompanionTime;
-      patchBody.reel_video_id       = state.detailReelVideoId || null;
+      if (target === 'handover') {
+        patchBody.music_note = $('detail-music-note').value.trim() || null;
+      } else {
+        patchBody.reel_delay_minutes  = state.detailReelDelay;
+        patchBody.story_delay_minutes = state.detailStoryDelay;
+        patchBody.companion_time      = state.detailCompanionTime;
+        patchBody.reel_video_id       = state.detailReelVideoId || null;
+      }
       const dateVal = $('detail-sched-date').value;
       const timeVal = $('detail-sched-time').value;
       if (dateVal && timeVal) {
@@ -2971,8 +3119,9 @@ function restoreCollaborators() {
 function updateCollabWarning() {
   const el = $('collab-warning');
   if (!el) return;
+  // Only the automatic paths fix partners at creation; on handover the app has them.
   const empty = parseCollaborators($('collab-input').value).length === 0;
-  el.style.display = empty ? '' : 'none';
+  el.style.display = (empty && state.route !== 'handover') ? '' : 'none';
 }
 
 function renderCollabChips(chipsId, inputId) {
@@ -2998,8 +3147,12 @@ function toggleCollabPreset(inputId, chipsId, btnEl) {
   if (idx >= 0) {
     list.splice(idx, 1);
   } else {
-    if (list.length >= 3) {
-      ArtRium.toast('At most 3 collaborators per post', true);
+    const target = inputId === 'collab-input'
+      ? newPostTarget()
+      : (state.activePost?.dispatch_target || 'local');
+    if (list.length >= collabLimit(target)) {
+      ArtRium.toast(`Höchstens ${collabLimit(target)} Partner auf diesem Weg`
+        + (target === 'handover' ? '' : ' — mehr geht über „📱 Übergabe"'), true);
       return;
     }
     list.push(username);
@@ -3052,6 +3205,7 @@ window.addEventListener('load', async () => {
   // and the companion-delay rows follow the restored kind.
   const savedSession = igSession.load();
   if (savedSession?.state?.mode) setMode(savedSession.state.mode);
+  applyRoute();
   renderSelectedStrip();
   renderSelectedReelStrip();
   igSession.start();
@@ -3131,6 +3285,190 @@ async function applySeriesDeepLink() {
   }
 }
 
+// ── Handover list ─────────────────────────────────────────────────────────────
+// Files fetched for a card, keyed by post id. iOS Safari only lets
+// navigator.share() run while the tap that triggered it is still "fresh"; a
+// download in between (a reel is tens of MB) uses that up. So loading and
+// sharing are two taps: "Laden" fills this, "An Instagram teilen" shares it.
+const handoverFiles = new Map();
+
+function renderHandover() {
+  const due = state.posts
+    .filter(p => p.dispatch_target === 'handover' && p.status === 'scheduled')
+    .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+  $('handover-section').style.display = due.length ? '' : 'none';
+  $('handover-list').innerHTML = due.map(handoverCardHTML).join('');
+}
+
+function handoverCardHTML(p) {
+  const isReel = p.kind === 'reel';
+  const thumbs = isReel
+    ? (p.reel_videos || []).map(v => v.thumb_url ? withAuth(v.thumb_url) : null)
+    : (p.media || []).map(m => m.thumb_url ? withAuth(m.thumb_url) : null);
+  const thumbHTML = thumbs.map(t => t
+    ? `<img src="${t}" alt="">`
+    : `<div class="thumb-placeholder">🎬</div>`).join('');
+  const n = isReel ? 1 : (p.media || []).length;
+  const kind = isReel
+    ? `Reel · ${(p.reel_video_ids || []).length} Clip${(p.reel_video_ids || []).length === 1 ? '' : 's'} → 1 Video`
+    : (n > 1 ? `Karussell · ${n} Teile` : ((p.media || [])[0]?.kind === 'video' ? 'Video' : 'Bild'));
+  const facts = [];
+  if (p.music_note) facts.push(`<div>🎵 <b>${escHtml(p.music_note)}</b></div>`);
+  if (p.collaborators?.length) facts.push(`<div>🤝 ${escHtml(formatCollaborators(p.collaborators))}</div>`);
+  if (p.ai_label) facts.push('<div>🤖 KI-Label in der App setzen („KI-Info hinzufügen")</div>');
+  const loaded = handoverFiles.has(p.id);
+  return `
+    <div class="handover-card" id="ho-${p.id}">
+      <div class="handover-head">
+        <span class="handover-when">${fmtDate(p.scheduled_at)}</span>
+        <span class="handover-kind">${kind}</span>
+      </div>
+      <div class="handover-thumbs">${thumbHTML}</div>
+      <div class="handover-caption">${p.caption ? escHtml(p.caption) : '<em>Keine Caption</em>'}</div>
+      ${facts.length ? `<div class="handover-facts">${facts.join('')}</div>` : ''}
+      <div class="handover-error" id="ho-err-${p.id}" style="display:none"></div>
+      <div class="handover-actions">
+        <button onclick="copyHandoverCaption('${p.id}')" ${p.caption ? '' : 'disabled'}>Caption kopieren</button>
+        <button onclick="copyHandoverCollabs('${p.id}')" ${p.collaborators?.length ? '' : 'disabled'}>Partner kopieren</button>
+        <button class="primary wide" id="ho-share-${p.id}"
+                onclick="${loaded ? `shareHandover('${p.id}')` : `loadHandover('${p.id}')`}">
+          ${loaded ? 'An Instagram teilen' : 'Dateien laden'}</button>
+        <button class="done wide" onclick="markHandedOver('${p.id}')">✓ In Instagram geplant</button>
+      </div>
+    </div>`;
+}
+
+/** Clipboard with a fallback: navigator.clipboard needs a secure context,
+ *  which a plain-http LAN address is not. */
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (_) { /* fall through */ }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (_) {}
+  ta.remove();
+  return ok;
+}
+
+const handoverPost = (id) => state.posts.find(p => p.id === id);
+
+async function copyHandoverCaption(id) {
+  const p = handoverPost(id);
+  if (!p?.caption) return;
+  const ok = await copyText(p.caption);
+  ArtRium.toast(ok ? 'Caption kopiert ✓' : 'Kopieren ging nicht', !ok);
+}
+
+async function copyHandoverCollabs(id) {
+  const p = handoverPost(id);
+  if (!p?.collaborators?.length) return;
+  const ok = await copyText(p.collaborators.map(u => '@' + u).join(' '));
+  ArtRium.toast(ok ? 'Partner kopiert ✓' : 'Kopieren ging nicht', !ok);
+}
+
+function setHandoverError(id, msg) {
+  const el = $(`ho-err-${id}`);
+  if (!el) return;
+  el.textContent = msg || '';
+  el.style.display = msg ? '' : 'none';
+}
+
+async function loadHandover(id) {
+  const btn = $(`ho-share-${id}`);
+  setHandoverError(id, '');
+  btn.disabled = true;
+  btn.textContent = 'Paket wird vorbereitet…';
+  try {
+    const r = await api(`/api/instagram/posts/${id}/handover`);
+    const { files } = await r.json();
+    const out = [];
+    for (const f of files) {
+      btn.textContent = `Lade ${out.length + 1} / ${files.length}…`;
+      const blob = await (await api(f.url)).blob();
+      const ext = f.kind === 'image' ? 'jpg' : 'mp4';
+      out.push(new File([blob], `art-rium-${String(f.index + 1).padStart(2, '0')}.${ext}`, { type: f.mime }));
+    }
+    handoverFiles.set(id, out);
+    btn.textContent = 'An Instagram teilen';
+    btn.onclick = () => shareHandover(id);
+  } catch (e) {
+    btn.textContent = 'Dateien laden';
+    setHandoverError(id, e.message || 'Laden fehlgeschlagen');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function shareHandover(id) {
+  const files = handoverFiles.get(id);
+  if (!files) return loadHandover(id);
+  setHandoverError(id, '');
+  // Files only, no text: several share targets drop files when text rides
+  // along, and Instagram ignores the text anyway — the caption is copied.
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try {
+      await navigator.share({ files });
+    } catch (e) {
+      if (e.name !== 'AbortError') setHandoverError(id, `Teilen ging nicht: ${e.message}`);
+    }
+    return;
+  }
+  // No share sheet with files (desktop, or a plain-http address): save them.
+  for (const f of files) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  setHandoverError(id, window.isSecureContext
+    ? 'Dieser Browser kann keine Dateien teilen; sie wurden gespeichert.'
+    : 'Teilen braucht HTTPS: öffne art-rium über die Tunnel-Adresse. Die Dateien wurden gespeichert.');
+}
+
+async function markHandedOver(id, fromDetail = false) {
+  try {
+    await api(`/api/instagram/posts/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'handed_over' }),
+    });
+    handoverFiles.delete(id);
+    ArtRium.toast('Abgehakt ✓ — zurückholen geht in den Details');
+    if (fromDetail) closeDetail();
+    await loadTimeline();
+  } catch (e) {
+    ArtRium.toast(e.message || 'Fehlgeschlagen', true);
+  }
+}
+
+async function reopenHandover() {
+  if (!state.activePost) return;
+  try {
+    await api(`/api/instagram/posts/${state.activePost.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'scheduled' }),
+    });
+    ArtRium.toast('Wieder in „Zur Übergabe"');
+    closeDetail();
+    await loadTimeline();
+  } catch (e) {
+    ArtRium.toast(e.message || 'Fehlgeschlagen', true);
+  }
+}
+
 async function probeOutpost() {
   try {
     const resp = await api('/api/instagram/outpost-status');
@@ -3138,14 +3476,16 @@ async function probeOutpost() {
     const row = $('dispatch-row');
     if (r && r.reachable) {
       state.outpostReachable = true;
-      row.style.display = 'flex';
+      state.dispatchRowShown = true;
+      row.style.display = state.route === 'handover' ? 'none' : 'flex';
       row.classList.remove('unreachable');
       $('dispatch-hint').textContent = 'Posts publish even when this server is off.';
       _updateReelNudge();
     } else if (r && (r.missing_config || r.error)) {
       // Configured-but-broken: show greyed out for diagnostic visibility.
       const detail = r.missing_config ? `missing ${r.missing_config.join(', ')}` : (r.error || 'unreachable');
-      row.style.display = 'flex';
+      state.dispatchRowShown = true;
+      row.style.display = state.route === 'handover' ? 'none' : 'flex';
       row.classList.add('unreachable');
       $('cloud-dispatch-toggle').disabled = true;
       $('dispatch-hint').textContent = `Outpost unavailable: ${detail}`;
@@ -3163,7 +3503,8 @@ function onCloudToggle() {
 function _updateReelNudge() {
   const show = state.reelDelay !== null
     && !state.cloudDispatch
-    && state.outpostReachable;
+    && state.outpostReachable
+    && state.route !== 'handover';
   const el = $('reel-nudge');
   if (el) el.style.display = show ? 'block' : 'none';
 }

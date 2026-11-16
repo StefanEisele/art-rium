@@ -12,6 +12,7 @@ from typing import Literal, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select, desc, asc
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,8 +26,10 @@ from core.tasks import safe_create_task
 from services.image.rendition import delivered_size, primary_filename
 from services.instagram.collaborators import (
     DEFAULT_COLLABORATORS,
+    HANDOVER_MAX_COLLABORATORS,
     MAX_COLLABORATORS,
     PRESETS as COLLAB_PRESETS,
+    limit_for as collaborator_limit,
 )
 from services.instagram.collaborators import normalize as normalize_collaborators
 from services.instagram.companions import find_companion, get_or_create_companion
@@ -43,6 +46,7 @@ from services.instagram.graph import missing_config
 from services.instagram.media import replace_media_items
 from services.instagram.publisher import publish_feed, schedule_feed
 from services.instagram.reel import schedule_reel
+from services.instagram import handover as handover_svc
 from services.instagram import outpost as outpost_svc
 
 logger = logging.getLogger(__name__)
@@ -82,7 +86,8 @@ class PostCreate(BaseModel):
     reel_delay_minutes:  Optional[int] = None  # null = off; N = N min after feed (kind='feed' only)
     companion_time: Optional[str] = "18:23"    # "HH:MM" — day+ delays snap to this time
     reel_video_id: Optional[uuid.UUID] = None  # use an existing generated video for the companion Reel (kind='feed' only)
-    dispatch_target: Optional[str] = "local"   # "local" (default) | "outpost" (Pi cloud-schedule)
+    dispatch_target: Optional[str] = "local"   # "local" (default) | "outpost" (Pi cloud-schedule) | "handover" (finished in the Instagram app)
+    music_note: Optional[str] = None           # handover only: what the app should add (library music)
     # Frame Instagram renders the post in: "auto" (the first child's ratio,
     # clamped into 4:5…1.91:1 — what Instagram does anyway) or a pinned choice.
     frame_ratio: Optional[str] = FRAME_AUTO
@@ -103,6 +108,26 @@ class PostUpdate(BaseModel):
     reel_video_id: Optional[uuid.UUID] = None
     frame_ratio: Optional[str] = None
     ai_label: Optional[bool] = None
+    music_note: Optional[str] = None
+
+
+# Companions are automation (story/reel published after the feed post), which
+# the handover path does not do: the app posts there.
+_COMPANION_FIELDS = ("story_delay_minutes", "reel_delay_minutes", "reel_video_id")
+
+
+def _reject_companions_on_handover(body: BaseModel) -> None:
+    sent = [f for f in _COMPANION_FIELDS if getattr(body, f, None) is not None]
+    if sent:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{', '.join(sent)}: companions are not available on the handover path "
+                   "(story and reel are made in the Instagram app there)",
+        )
+
+
+def _clean_note(note: str | None) -> str | None:
+    return (note or "").strip() or None
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -253,6 +278,7 @@ def _serialize(
         "frame_ratio":           post.frame_ratio,
         "ai_label":              post.ai_label,
         "dispatch_target":       post.dispatch_target,
+        "music_note":            post.music_note,
         "outpost_id":            post.outpost_id,
         "outpost_status":        post.outpost_status,
         "outpost_reel_status":   reel.outpost_status if reel else None,
@@ -426,11 +452,17 @@ async def create_post(body: PostCreate, db: AsyncSession = Depends(get_db)):
         scheduled_at = scheduled_at.replace(tzinfo=timezone.utc)
 
     dispatch_target = (body.dispatch_target or "local").lower()
-    if dispatch_target not in {"local", "outpost"}:
-        raise HTTPException(status_code=400, detail="dispatch_target must be 'local' or 'outpost'")
+    if dispatch_target not in {"local", "outpost", "handover"}:
+        raise HTTPException(
+            status_code=400, detail="dispatch_target must be 'local', 'outpost' or 'handover'",
+        )
+    if dispatch_target == "handover":
+        _reject_companions_on_handover(body)
 
     try:
-        collaborators = normalize_collaborators(body.collaborators)
+        collaborators = normalize_collaborators(
+            body.collaborators, limit=collaborator_limit(dispatch_target),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -439,12 +471,13 @@ async def create_post(body: PostCreate, db: AsyncSession = Depends(get_db)):
     frame = _validated_frame(body.frame_ratio)
 
     if kind == "reel":
-        # Standalone reel: validate the source-video list; outpost is the only path.
-        if dispatch_target != "outpost":
+        # Standalone reel: validate the source-video list. The local Graph-API
+        # path can't schedule reels; the Pi and the phone (handover) can.
+        if dispatch_target == "local":
             raise HTTPException(
                 status_code=400,
-                detail="Reel-only posts must use dispatch_target='outpost' (the local "
-                       "Graph-API path can't schedule reels).",
+                detail="Reel-only posts must use dispatch_target='outpost' or 'handover' "
+                       "(the local Graph-API path can't schedule reels).",
             )
         if not body.reel_video_ids:
             raise HTTPException(status_code=400, detail="kind='reel' requires reel_video_ids")
@@ -491,6 +524,7 @@ async def create_post(body: PostCreate, db: AsyncSession = Depends(get_db)):
         status="scheduled",
         companion_time=body.companion_time,
         dispatch_target=dispatch_target,
+        music_note=_clean_note(body.music_note) if dispatch_target == "handover" else None,
         frame_ratio=frame,
         # Not sent → the configured default. Everything this tool publishes is
         # generated, so the default is on; the client can still say otherwise.
@@ -531,8 +565,12 @@ async def create_post(body: PostCreate, db: AsyncSession = Depends(get_db)):
 
     # Outpost path: package + upload to Pi. Local path: try Graph-side
     # scheduled_publish_time (whitelist-gated, falls through to local scheduler).
+    # Handover path: nothing is published — build the phone's package now so
+    # it is ready when the handover list is opened.
     if dispatch_target == "outpost":
         safe_create_task(outpost_svc.dispatch_to_outpost(post.id), name=f"outpost_dispatch:{post.id}")
+    elif dispatch_target == "handover":
+        safe_create_task(handover_svc.prebuild(post.id), name=f"handover_prebuild:{post.id}")
     else:
         safe_create_task(_remote_schedule(post.id), name=f"remote_schedule:{post.id}")
 
@@ -604,6 +642,9 @@ async def update_post(
     # reel add/remove still require delete + recreate.
     if post.dispatch_target == "outpost" and post.outpost_id:
         return await _update_outpost_post(post, body, db)
+    is_handover = post.dispatch_target == "handover"
+    if is_handover:
+        _reject_companions_on_handover(body)
 
     # Detect changes that invalidate an existing Instagram-side schedule —
     # caption / images / time / reel-source — so we can re-create the container.
@@ -614,7 +655,9 @@ async def update_post(
         invalidates_remote = True
     if "collaborators" in body.model_fields_set:
         try:
-            new_collaborators = normalize_collaborators(body.collaborators)
+            new_collaborators = normalize_collaborators(
+                body.collaborators, limit=collaborator_limit(post.dispatch_target),
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if new_collaborators != (post.collaborators or None):
@@ -628,10 +671,19 @@ async def update_post(
             post.scheduled_at = scheduled_at
             invalidates_remote = True
     if body.status is not None:
-        allowed = {"scheduled", "posted", "cancelled", "failed"}
+        # handed_over means "the app has it" and exists only on the handover
+        # path; there, scheduled is its undo.
+        allowed = (
+            {"scheduled", "handed_over", "cancelled"} if is_handover
+            else {"scheduled", "posted", "cancelled", "failed"}
+        )
         if body.status not in allowed:
-            raise HTTPException(status_code=400, detail=f"status must be one of {allowed}")
+            raise HTTPException(status_code=400, detail=f"status must be one of {sorted(allowed)}")
         post.status = body.status
+    if "music_note" in body.model_fields_set:
+        if not is_handover and _clean_note(body.music_note):
+            raise HTTPException(status_code=400, detail="music_note is for handover posts only")
+        post.music_note = _clean_note(body.music_note)
     if "frame_ratio" in body.model_fields_set:
         new_frame = _validated_frame(body.frame_ratio)
         if new_frame != post.frame_ratio:
@@ -683,7 +735,7 @@ async def update_post(
         get_or_create_companion(post, "reel").video_id = body.reel_video_id
 
     creation_ids_to_drop: list[str] = []
-    if invalidates_remote and post.status == "scheduled":
+    if invalidates_remote and post.status == "scheduled" and not is_handover:
         if post.feed_creation_id:
             creation_ids_to_drop.append(post.feed_creation_id)
             post.feed_creation_id = None
@@ -701,7 +753,14 @@ async def update_post(
 
     if creation_ids_to_drop:
         safe_create_task(_drop_remote_containers(creation_ids_to_drop), name=f"drop_remote_containers:{post.id}")
-    if invalidates_remote and post.status == "scheduled":
+    if is_handover:
+        # Done → the package has served its purpose; anything else may have
+        # changed what it holds, and build_package only rebuilds on a change.
+        if post.status == "handed_over":
+            handover_svc.drop_package(post.id)
+        elif post.status == "scheduled":
+            safe_create_task(handover_svc.prebuild(post.id), name=f"handover_prebuild:{post.id}")
+    elif invalidates_remote and post.status == "scheduled":
         safe_create_task(_remote_schedule(post.id), name=f"remote_schedule:{post.id}")
 
     images, videos = await _load_media_for_post(post, db)
@@ -720,6 +779,7 @@ async def delete_post(post_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     await db.delete(post)
     await db.commit()
     logger.info(f"Deleted Instagram post {post_id}")
+    handover_svc.drop_package(post_id)
 
     if creation_ids:
         safe_create_task(_drop_remote_containers(creation_ids), name=f"drop_remote_containers:{post_id}")
@@ -932,6 +992,7 @@ async def framing_defaults():
         "collaborator_presets": COLLAB_PRESETS,
         "collaborator_defaults": DEFAULT_COLLABORATORS,
         "max_collaborators": MAX_COLLABORATORS,
+        "handover_max_collaborators": HANDOVER_MAX_COLLABORATORS,
     }
 
 
@@ -954,6 +1015,10 @@ async def post_now(post_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     post = await db.get(InstagramPost, post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
+    if post.dispatch_target == "handover":
+        raise HTTPException(
+            status_code=400, detail="Handover posts are published in the Instagram app",
+        )
     if post.status == "posted":
         raise HTTPException(status_code=400, detail="Post already published")
 
@@ -973,3 +1038,43 @@ async def post_now(post_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     detail = post.error or "Publish failed (no error recorded)"
     logger.error("Instagram post-now %s failed: %s", post_id, detail)
     raise HTTPException(status_code=502, detail=detail)
+
+
+# ── Handover package ──────────────────────────────────────────────────────────
+
+async def _package_or_http(post_id: uuid.UUID) -> list[handover_svc.PackageFile]:
+    try:
+        return await handover_svc.build_package(post_id)
+    except handover_svc.NotAHandoverPost:
+        raise HTTPException(status_code=404, detail="Not a handover post")
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/posts/{post_id}/handover")
+async def handover_package(post_id: uuid.UUID):
+    """The files the phone hands to the Instagram app, in carousel order.
+    Built on first use (a reel concat can take a moment), then reused."""
+    files = await _package_or_http(post_id)
+    return {
+        "files": [
+            {
+                "index": f.index, "kind": f.kind, "mime": f.mime, "size": f.size,
+                "url": f"/api/instagram/posts/{post_id}/handover/{f.index}",
+            }
+            for f in files
+        ],
+    }
+
+
+@router.get("/posts/{post_id}/handover/{index}")
+async def handover_file(post_id: uuid.UUID, index: int):
+    files = await _package_or_http(post_id)
+    if not 0 <= index < len(files):
+        raise HTTPException(status_code=404, detail="No such file in the package")
+    f = files[index]
+    ext = "jpg" if f.kind == "image" else "mp4"
+    return FileResponse(
+        f.path, media_type=f.mime,
+        filename=f"art-rium-{post_id.hex[:8]}-{index + 1:02d}.{ext}",
+    )

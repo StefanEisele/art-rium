@@ -24,6 +24,15 @@ import json
 import re
 
 MAX_COLLABORATORS = 3
+# The handover path never touches the Graph API: the Instagram app takes the
+# collaborators there and enforces its own (higher) limit. This is only a
+# sanity bound on the stored list, not Instagram's number.
+HANDOVER_MAX_COLLABORATORS = 20
+
+
+def limit_for(dispatch_target: str) -> int:
+    """How many collaborators a post on this path may carry."""
+    return HANDOVER_MAX_COLLABORATORS if dispatch_target == "handover" else MAX_COLLABORATORS
 
 # The accounts we tag often, offered as quick-pick chips. Server-side because
 # a handle written in two places gets corrected in one of them: this list said
@@ -51,7 +60,7 @@ DEFAULT_COLLABORATORS = ["iiiil.ai", "echoesmag.ai", "art.ai.future"]
 _USERNAME_RE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
 
 
-def normalize(raw: list[str] | None) -> list[str] | None:
+def normalize(raw: list[str] | None, limit: int = MAX_COLLABORATORS) -> list[str] | None:
     """
     Clean a user-supplied collaborator list into what the Graph API expects.
 
@@ -59,7 +68,7 @@ def normalize(raw: list[str] | None) -> list[str] | None:
     case-insensitive duplicates while keeping the given order. Returns None for
     an empty result so callers can store SQL NULL rather than an empty array.
 
-    Raises ValueError on an invalid username or on more than MAX_COLLABORATORS
+    Raises ValueError on an invalid username or on more than `limit`
     entries — both are user input errors the router surfaces as HTTP 400.
     """
     if not raw:
@@ -83,9 +92,9 @@ def normalize(raw: list[str] | None) -> list[str] | None:
 
     if not cleaned:
         return None
-    if len(cleaned) > MAX_COLLABORATORS:
+    if len(cleaned) > limit:
         raise ValueError(
-            f"At most {MAX_COLLABORATORS} collaborators per post "
+            f"At most {limit} collaborators per post "
             f"(got {len(cleaned)})"
         )
     return cleaned

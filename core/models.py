@@ -318,7 +318,7 @@ class InstagramPost(Base):
         # every 60s (workers/instagram_scheduler.py) — this is the hot path.
         Index("ix_instagram_posts_status_scheduled_at", "status", "scheduled_at"),
         CheckConstraint(
-            "status IN ('scheduled', 'posted', 'cancelled', 'failed')",
+            "status IN ('scheduled', 'posted', 'cancelled', 'failed', 'handed_over')",
             name="ck_instagram_posts_status",
         ),
     )
@@ -343,7 +343,10 @@ class InstagramPost(Base):
     )
     status: Mapped[str] = mapped_column(
         String(32), nullable=False, default="scheduled", index=True
-    )                                                               # scheduled | posted | cancelled | failed
+    )                                                               # scheduled | posted | cancelled | failed | handed_over (handover path only)
+    # What the Instagram app should add on the handover path: library music,
+    # which the Graph API cannot set. Free text, shown on the handover card.
+    music_note: Mapped[str | None] = mapped_column(Text)
     instagram_media_id: Mapped[str | None] = mapped_column(String(128))  # filled after posting
     # Which frame Instagram will render this post in — "auto" (the first
     # child's ratio, clamped into the feed's 4:5…1.91:1 range, which is what
@@ -358,8 +361,11 @@ class InstagramPost(Base):
     companion_time: Mapped[str | None] = mapped_column(String(5))              # "HH:MM" for day+ companion posts (default "18:23")
     # Instagram-side scheduled containers — once set, the post will publish without us
     feed_creation_id: Mapped[str | None] = mapped_column(String(128))
-    # Pi posting outpost (cloud-scheduled posts go through here instead of the local scheduler)
-    dispatch_target: Mapped[str] = mapped_column(String(16), nullable=False, default="local")  # local | outpost
+    # Pi posting outpost (cloud-scheduled posts go through here instead of the local scheduler).
+    # 'handover' = never published by art-rium: prepared as a file package for
+    # the phone, finished and scheduled in the Instagram app (music, more
+    # collaborators). Every automatic path filters on 'local' or 'outpost'.
+    dispatch_target: Mapped[str] = mapped_column(String(16), nullable=False, default="local")  # local | outpost | handover
     outpost_id: Mapped[str | None] = mapped_column(String(64))           # Pi-side post UUID (returned by /enqueue)
     outpost_status: Mapped[str | None] = mapped_column(String(32))       # mirrors Pi: queued|publishing|posted|failed|cancelled
     outpost_dispatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

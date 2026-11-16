@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0d1113" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#e6e1d8" media="(prefers-color-scheme: light)">
@@ -51,9 +52,10 @@
     .group::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 
     /* ── Tool tiles ──
-       The icon is the tile. Its objects are painted with scripts/ui_icons.py,
-       cut out and trimmed to the same square, so they stand free on the card —
-       no frame, just a soft shadow under them to lift them off the surface. */
+       The icons are line drawings from /shared/icons.svg: one
+       48 grid, one stroke weight, ink in --text-dim and exactly one rust
+       accent per icon, dim blue as the second voice. Flat, like the hairlines
+       around them. */
     .tools {
       display: flex; flex-direction: column;
       gap: 10px;
@@ -77,8 +79,13 @@
       display: block;
       grid-row: 1 / span 2;
       width: 64px; height: 64px;
-      filter: drop-shadow(0 7px 12px rgba(0, 0, 0, 0.5));
-      -webkit-user-drag: none;
+      fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+      /* The colours reach into the <use> shadow tree only by inheritance, so
+         they travel as custom properties; class selectors with an ancestor
+         (".tool-icon .ic-i") would not match there. */
+      --ic-ink: var(--text-dim);
+      --ic-accent: var(--accent);
+      --ic-blue: var(--accent-2);
       transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     .tool-name { align-self: end; font-size: 18px; font-weight: 400; font-style: italic; letter-spacing: 0; }
@@ -104,7 +111,7 @@
     }
 
     .tool.soon { cursor: default; }
-    .tool.soon .tool-icon { opacity: 0.35; filter: grayscale(1); }
+    .tool.soon .tool-icon { opacity: 0.45; --ic-accent: var(--text-faint); --ic-blue: var(--text-faint); }
     .tool.soon .tool-name, .tool.soon .tool-desc { color: var(--text-faint); }
     .tool.soon::after {
       content: 'Soon'; opacity: 1; transform: none;
@@ -208,6 +215,7 @@
   </style>
 </head>
 <body>
+
 <div class="app">
 
   <header>
@@ -253,47 +261,47 @@
       <h2 class="group">Generation</h2>
       <div class="tools">
         <a class="tool" href="/tools/z-image/">
-          <img class="tool-icon" src="icons/z-image.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-z-image"/></svg>
           <span class="tool-name">z-Image</span>
           <span class="tool-desc">Images from a prompt</span>
         </a>
         <a class="tool" href="/tools/iterate/">
-          <img class="tool-icon" src="icons/iterate.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-iterate"/></svg>
           <span class="tool-name">Iterieren</span>
           <span class="tool-desc">Render, critique, rewrite — N rounds</span>
         </a>
         <a class="tool" href="/tools/video/">
-          <img class="tool-icon" src="icons/video.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-video"/></svg>
           <span class="tool-name">Video</span>
           <span class="tool-desc">Clips from images, cut to music</span>
         </a>
         <a class="tool" href="/tools/video-api/">
-          <img class="tool-icon" src="icons/video-api.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-video-api"/></svg>
           <span class="tool-name">Video Cloud</span>
           <span class="tool-desc">MiniMax H3 in the cloud, on a budget</span>
         </a>
         <a class="tool" href="/tools/vace/">
-          <img class="tool-icon" src="icons/vace.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-vace"/></svg>
           <span class="tool-name">Struktur</span>
           <span class="tool-desc">Blender-Geometrie + Bild → Video</span>
         </a>
         <a class="tool" href="/tools/forms/">
-          <img class="tool-icon" src="icons/forms.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-forms"/></svg>
           <span class="tool-name">Formen</span>
           <span class="tool-desc">Geloopte Tiefenvideos für Struktur</span>
         </a>
         <a class="tool" href="/tools/embeddings/">
-          <img class="tool-icon" src="icons/embeddings.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-embeddings"/></svg>
           <span class="tool-name">Embeddings</span>
           <span class="tool-desc">Eigene Stile aus Galerie-Bildern</span>
         </a>
         <a class="tool" href="/tools/improv/">
-          <img class="tool-icon" src="icons/improv.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-improv"/></svg>
           <span class="tool-name">Improv</span>
           <span class="tool-desc">Score a video on the piano</span>
         </a>
         <a class="tool" href="/tools/music/">
-          <img class="tool-icon" src="icons/music.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-music"/></svg>
           <span class="tool-name">Music</span>
           <span class="tool-desc">Songs with ACE-Step 1.5</span>
         </a>
@@ -304,7 +312,7 @@
       <h2 class="group">Curation</h2>
       <div class="tools">
         <a class="tool" href="/tools/gallery/">
-          <img class="tool-icon" src="icons/gallery.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-gallery"/></svg>
           <span class="tool-name">Gallery</span>
           <span class="tool-desc">Browse, rate, title and refine</span>
         </a>
@@ -315,17 +323,17 @@
       <h2 class="group">Publishing</h2>
       <div class="tools">
         <a class="tool" href="/tools/instagram/">
-          <img class="tool-icon" src="icons/instagram.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-instagram"/></svg>
           <span class="tool-name">Instagram</span>
           <span class="tool-desc">Schedule and manage posts</span>
         </a>
         <a class="tool" href="/tools/articles/">
-          <img class="tool-icon" src="icons/articles.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-articles"/></svg>
           <span class="tool-name">Articles</span>
           <span class="tool-desc">Draft and publish to WordPress</span>
         </a>
         <div class="tool soon" aria-disabled="true">
-          <img class="tool-icon" src="icons/shop.webp" alt="" width="96" height="96">
+          <svg class="tool-icon" aria-hidden="true"><use href="/shared/icons.svg#ic-shop"/></svg>
           <span class="tool-name">Shop Prep</span>
           <span class="tool-desc">Singulart listings</span>
         </div>

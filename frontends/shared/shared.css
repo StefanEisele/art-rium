@@ -400,6 +400,17 @@ header {
 }
 header h1 { font-family: var(--font-serif); font-size: 24px; font-weight: 400; font-style: italic; letter-spacing: -0.2px; line-height: 1.1; flex: 1; }
 
+/* The tool's line icon in front of its title — the same drawing as its hub
+   tile, from /shared/icons.svg. The colours reach into the <use> clone only
+   by inheritance, hence custom properties rather than selectors. */
+.tool-mark {
+  width: 26px; height: 26px; flex-shrink: 0;
+  fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+  --ic-ink: var(--text-dim);
+  --ic-accent: var(--accent);
+  --ic-blue: var(--accent-2);
+}
+
 /* ── Card ── */
 .card {
   background: var(--surface);

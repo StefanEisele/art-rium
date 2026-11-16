@@ -1,7 +1,7 @@
 importScripts('/shared/sw-base.js');
 
 artRiumSetupSw({
-  cache: 'art-rium-forms-v1',
+  cache: 'art-rium-forms-v2',
   shell: [
     '/tools/forms/',
     '/tools/forms/manifest.json',

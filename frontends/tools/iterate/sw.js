@@ -1,7 +1,7 @@
 importScripts('/shared/sw-base.js');
 
 artRiumSetupSw({
-  cache: 'art-rium-iterate-v2',
+  cache: 'art-rium-iterate-v3',
   shell: [
     '/tools/iterate/',
     '/tools/iterate/manifest.json',

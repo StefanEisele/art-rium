@@ -4,8 +4,8 @@ size- and quality-bounded JPEG or AVIF suitable for WordPress /
 Instagram / local VLM analysis.
 
 Three domain wrappers (preferred entry points):
-  prepare_for_upload(src)  — 1080px / JPEG Q88 — Instagram dispatch (Meta
-                             Graph API rejects AVIF, so this stays JPEG).
+  prepare_for_upload(src)  — 1080px WIDE / JPEG Q88 — Instagram dispatch
+                             (Meta Graph API rejects AVIF, so this stays JPEG).
   prepare_for_wp(src)      — 1080px / AVIF Q65 or JPEG Q88 per settings —
                              WordPress media library uploader.
   prepare_for_vlm(src)     — settings.vlm_analysis_max_edge / JPEG Q80 —
@@ -42,23 +42,24 @@ def _flatten_to_rgb(img: PILImage.Image) -> PILImage.Image:
     return img
 
 
-def _flatten_and_resize(src: Path, max_edge: int) -> PILImage.Image:
-    """Open src, flatten to opaque RGB, downscale so the longest edge ≤ max_edge."""
+def _flatten_and_resize(src: Path, max_edge: int, max_width: int | None = None) -> PILImage.Image:
+    """Open src, flatten to opaque RGB, downscale so the longest edge ≤ max_edge
+    and, when given, the width ≤ max_width. Never upscales."""
     with PILImage.open(src) as opened:
         img = _flatten_to_rgb(opened)
         w, h = img.size
-        if max(w, h) > max_edge:
-            if w >= h:
-                img = img.resize((max_edge, round(h * max_edge / w)), PILImage.LANCZOS)
-            else:
-                img = img.resize((round(w * max_edge / h), max_edge), PILImage.LANCZOS)
+        scale = min(1.0, max_edge / max(w, h), (max_width / w) if max_width else 1.0)
+        if scale < 1.0:
+            img = img.resize((round(w * scale), round(h * scale)), PILImage.LANCZOS)
         else:
             img.load()  # force-realise pixels before fp closes
         return img
 
 
-def _prepare_jpg_sync(src: Path, max_edge: int, quality: int) -> tuple[bytes, str]:
-    img = _flatten_and_resize(src, max_edge)
+def _prepare_jpg_sync(
+    src: Path, max_edge: int, quality: int, max_width: int | None = None,
+) -> tuple[bytes, str]:
+    img = _flatten_and_resize(src, max_edge, max_width)
     buf = BytesIO()
     img.save(buf, format="JPEG", quality=quality, optimize=True, progressive=True)
     return buf.getvalue(), src.stem + ".jpg"
@@ -81,13 +82,23 @@ async def prepare_jpg_for_web(
     return await asyncio.to_thread(_prepare_jpg_sync, src, max_edge, quality)
 
 
+# Instagram's canvas is 1080 px WIDE whatever the shape: 1080×1350 for 4:5,
+# 1080×1080 square, 1080×566 at 1.91:1, 1080×1920 for a story. Capping the
+# longest edge at 1080 instead sent a 4:5 post as 864×1080, which Instagram
+# then upscaled; the height bound only guards against an absurdly tall file.
+IG_UPLOAD_WIDTH = 1080
+IG_UPLOAD_MAX_EDGE = 1920
+
+
 async def prepare_for_upload(src: Path) -> tuple[bytes, str]:
-    """Web-upload preset: 1080px longest edge, JPEG Q88 — Instagram dispatch.
+    """Instagram dispatch preset: 1080 px wide, JPEG Q88.
 
     Stays JPEG-only because Meta Graph API rejects AVIF for feed/reel/story
     media. For WordPress, use prepare_for_wp() instead.
     """
-    return await prepare_jpg_for_web(src, max_edge=1080, quality=88)
+    return await asyncio.to_thread(
+        _prepare_jpg_sync, src, IG_UPLOAD_MAX_EDGE, 88, IG_UPLOAD_WIDTH,
+    )
 
 
 async def prepare_for_wp(src: Path) -> tuple[bytes, str, str]:

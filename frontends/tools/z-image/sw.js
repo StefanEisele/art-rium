@@ -1,7 +1,7 @@
 importScripts('/shared/sw-base.js');
 
 artRiumSetupSw({
-  cache: 'z-image-v7',
+  cache: 'z-image-v8',
   shell: [
     '/tools/z-image/',
     '/tools/z-image/manifest.json',

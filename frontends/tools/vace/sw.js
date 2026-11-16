@@ -1,7 +1,7 @@
 importScripts('/shared/sw-base.js');
 
 artRiumSetupSw({
-  cache: 'art-rium-vace-v2',
+  cache: 'art-rium-vace-v3',
   shell: [
     '/tools/vace/',
     '/tools/vace/manifest.json',

@@ -1,7 +1,7 @@
 importScripts('/shared/sw-base.js');
 
 artRiumSetupSw({
-  cache: 'art-rium-embeddings-v2',
+  cache: 'art-rium-embeddings-v3',
   shell: [
     '/tools/embeddings/',
     '/tools/embeddings/manifest.json',

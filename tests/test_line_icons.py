@@ -23,3 +23,11 @@ def test_every_tool_and_the_hub_have_a_symbol():
 
 def test_icon_files_are_up_to_date():
     assert line_icons.main(["--check"]) == 0
+
+
+def test_sprite_colours_are_inline_not_a_style_element():
+    # WebKit/Safari ignores a <style> element inside an external sprite: with
+    # the colours there, every icon drew nothing on the iPhone (Chrome was fine).
+    sprite = line_icons.SPRITE.read_text(encoding="utf-8")
+    assert "<style" not in sprite
+    assert "class=" not in sprite

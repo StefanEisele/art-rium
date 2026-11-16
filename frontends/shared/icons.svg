@@ -1,94 +1,89 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <!-- art-rium line icons: the one source for the hub tiles, the tool headers
        and (via scripts/line_icons.py) every icon.svg / favicon.
-       48 grid, stroke 1.5, round ends. ic-i = ink, ic-a = the ONE rust accent
-       per icon, ic-b = dim blue. The page sets the colours as inherited custom
-       properties on the svg that holds the use element: ic-ink, ic-accent,
-       ic-blue, each with two leading dashes. Ancestor selectors cannot reach
-       into a use clone, inheritance can. (No double dash in an XML comment.) -->
-  <style>
-    .ic-i { stroke: var(--ic-ink, currentColor); }
-    .ic-a { stroke: var(--ic-accent, currentColor); }
-    .ic-b { stroke: var(--ic-blue, currentColor); }
-    .ic-dot { fill: var(--ic-ink, currentColor); stroke: none; }
-    .ic-solid-a { fill: var(--ic-accent, currentColor); stroke: none; }
-  </style>
+       48 grid, stroke 1.5, round ends. Paper ink, exactly ONE rust accent
+       per icon, dim blue as the second voice. Each element carries its colour as an inline
+       style reading a custom property (ic-ink, ic-accent, ic-blue, each with
+       two leading dashes) that the page sets on the svg holding the use.
+       Inline, not a style element or classes: WebKit/Safari ignores a style
+       element inside an external sprite, and the icons drew nothing on the
+       iPhone. (No double dash allowed in an XML comment.) -->
 
   <symbol id="ic-artrium" viewBox="0 0 48 48">
-    <path class="ic-i" d="M13 40 V21 a11 11 0 0 1 22 0 V40"/>
-    <path class="ic-b" d="M7 40 H41"/>
-    <circle class="ic-a" cx="24" cy="25" r="4.5"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M13 40 V21 a11 11 0 0 1 22 0 V40"/>
+    <path style="stroke:var(--ic-blue,currentColor)" d="M7 40 H41"/>
+    <circle style="stroke:var(--ic-accent,currentColor)" cx="24" cy="25" r="4.5"/>
   </symbol>
 
   <symbol id="ic-z-image" viewBox="0 0 48 48">
-    <rect class="ic-i" x="8" y="10" width="32" height="28" rx="2"/>
-    <circle class="ic-a" cx="30.5" cy="19.5" r="3.5"/>
-    <path class="ic-b" d="M8 33 L17.5 24.5 L25 31 L30 27 L40 34"/>
+    <rect style="stroke:var(--ic-ink,currentColor)" x="8" y="10" width="32" height="28" rx="2"/>
+    <circle style="stroke:var(--ic-accent,currentColor)" cx="30.5" cy="19.5" r="3.5"/>
+    <path style="stroke:var(--ic-blue,currentColor)" d="M8 33 L17.5 24.5 L25 31 L30 27 L40 34"/>
   </symbol>
 <symbol id="ic-iterate" viewBox="0 0 48 48">
-    <path class="ic-i" d="M38 24 A14 14 0 1 1 33.9 14.1"/>
-    <path class="ic-i" d="M33.5 9.1 L33.9 14.1 L28.9 13.7"/>
-    <circle class="ic-a" cx="24" cy="24" r="3.5"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M38 24 A14 14 0 1 1 33.9 14.1"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M33.5 9.1 L33.9 14.1 L28.9 13.7"/>
+    <circle style="stroke:var(--ic-accent,currentColor)" cx="24" cy="24" r="3.5"/>
   </symbol>
 <symbol id="ic-video" viewBox="0 0 48 48">
-    <rect class="ic-i" x="7" y="11" width="34" height="26" rx="2"/>
-    <path class="ic-b" d="M7 16 H41 M7 32 H41"/>
-    <path class="ic-a" d="M21 19.5 L29 24 L21 28.5 Z"/>
+    <rect style="stroke:var(--ic-ink,currentColor)" x="7" y="11" width="34" height="26" rx="2"/>
+    <path style="stroke:var(--ic-blue,currentColor)" d="M7 16 H41 M7 32 H41"/>
+    <path style="stroke:var(--ic-accent,currentColor)" d="M21 19.5 L29 24 L21 28.5 Z"/>
   </symbol>
 <symbol id="ic-video-api" viewBox="0 0 48 48">
-    <path class="ic-i" d="M15 35 H34 a7 7 0 0 0 1 -13.9 A10 10 0 0 0 16 20 a7.5 7.5 0 0 0 -1 15 Z"/>
-    <path class="ic-a" d="M22 24 L29 28 L22 32 Z"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M15 35 H34 a7 7 0 0 0 1 -13.9 A10 10 0 0 0 16 20 a7.5 7.5 0 0 0 -1 15 Z"/>
+    <path style="stroke:var(--ic-accent,currentColor)" d="M22 24 L29 28 L22 32 Z"/>
   </symbol>
 <symbol id="ic-vace" viewBox="0 0 48 48">
-    <path class="ic-i" d="M24 24 L38 16 V32 L24 40 L10 32 V16 L24 24 V40"/>
-    <path class="ic-a" d="M24 8 L38 16 L24 24 L10 16 Z"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M24 24 L38 16 V32 L24 40 L10 32 V16 L24 24 V40"/>
+    <path style="stroke:var(--ic-accent,currentColor)" d="M24 8 L38 16 L24 24 L10 16 Z"/>
   </symbol>
 <symbol id="ic-forms" viewBox="0 0 48 48">
-    <circle class="ic-i" cx="24" cy="24" r="15"/>
-    <ellipse class="ic-b" cx="24" cy="24" rx="15" ry="5.5"/>
-    <ellipse class="ic-a" cx="24" cy="24" rx="6" ry="15"/>
+    <circle style="stroke:var(--ic-ink,currentColor)" cx="24" cy="24" r="15"/>
+    <ellipse style="stroke:var(--ic-blue,currentColor)" cx="24" cy="24" rx="15" ry="5.5"/>
+    <ellipse style="stroke:var(--ic-accent,currentColor)" cx="24" cy="24" rx="6" ry="15"/>
   </symbol>
 <symbol id="ic-embeddings" viewBox="0 0 48 48">
-    <g class="ic-dot">
+    <g style="fill:var(--ic-ink,currentColor);stroke:none">
       <circle cx="11" cy="11" r="1.9"/><circle cx="24" cy="11" r="1.9"/><circle cx="37" cy="11" r="1.9"/>
       <circle cx="11" cy="24" r="1.9"/>                                   <circle cx="37" cy="24" r="1.9"/>
       <circle cx="11" cy="37" r="1.9"/><circle cx="24" cy="37" r="1.9"/><circle cx="37" cy="37" r="1.9"/>
     </g>
-    <path class="ic-b" d="M14 14 L20.5 20.5 M34 14 L27.5 20.5 M14 34 L20.5 27.5 M34 34 L27.5 27.5"/>
-    <circle class="ic-a" cx="24" cy="24" r="4.5"/>
+    <path style="stroke:var(--ic-blue,currentColor)" d="M14 14 L20.5 20.5 M34 14 L27.5 20.5 M14 34 L20.5 27.5 M34 34 L27.5 27.5"/>
+    <circle style="stroke:var(--ic-accent,currentColor)" cx="24" cy="24" r="4.5"/>
   </symbol>
 <symbol id="ic-improv" viewBox="0 0 48 48">
-    <rect class="ic-i" x="7" y="11" width="34" height="26" rx="2"/>
-    <path class="ic-i" d="M15.5 26 V37 M24 26 V37 M32.5 26 V37"/>
-    <rect class="ic-dot" x="13.5" y="11" width="4" height="15" rx="1"/>
-    <rect class="ic-solid-a" x="22" y="11" width="4" height="15" rx="1"/>
-    <rect class="ic-dot" x="30.5" y="11" width="4" height="15" rx="1"/>
+    <rect style="stroke:var(--ic-ink,currentColor)" x="7" y="11" width="34" height="26" rx="2"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M15.5 26 V37 M24 26 V37 M32.5 26 V37"/>
+    <rect style="fill:var(--ic-ink,currentColor);stroke:none" x="13.5" y="11" width="4" height="15" rx="1"/>
+    <rect style="fill:var(--ic-accent,currentColor);stroke:none" x="22" y="11" width="4" height="15" rx="1"/>
+    <rect style="fill:var(--ic-ink,currentColor);stroke:none" x="30.5" y="11" width="4" height="15" rx="1"/>
   </symbol>
 <symbol id="ic-music" viewBox="0 0 48 48">
-    <path class="ic-i" d="M9 21 V27 M15 16 V32 M27 14 V34 M33 19 V29 M39 22.5 V25.5"/>
-    <path class="ic-a" d="M21 9 V39"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M9 21 V27 M15 16 V32 M27 14 V34 M33 19 V29 M39 22.5 V25.5"/>
+    <path style="stroke:var(--ic-accent,currentColor)" d="M21 9 V39"/>
   </symbol>
 <symbol id="ic-gallery" viewBox="0 0 48 48">
-    <path class="ic-b" d="M15 15 V10 a2 2 0 0 1 2 -2 H38 a2 2 0 0 1 2 2 V29 a2 2 0 0 1 -2 2 H34"/>
-    <rect class="ic-i" x="8" y="15" width="26" height="25" rx="2"/>
-    <circle class="ic-a" cx="21" cy="27.5" r="4"/>
+    <path style="stroke:var(--ic-blue,currentColor)" d="M15 15 V10 a2 2 0 0 1 2 -2 H38 a2 2 0 0 1 2 2 V29 a2 2 0 0 1 -2 2 H34"/>
+    <rect style="stroke:var(--ic-ink,currentColor)" x="8" y="15" width="26" height="25" rx="2"/>
+    <circle style="stroke:var(--ic-accent,currentColor)" cx="21" cy="27.5" r="4"/>
   </symbol>
 <symbol id="ic-instagram" viewBox="0 0 48 48">
-    <rect class="ic-i" x="8" y="11" width="32" height="29" rx="2"/>
-    <path class="ic-i" d="M8 19 H40 M16 7.5 V14 M32 7.5 V14"/>
-    <g class="ic-dot">
+    <rect style="stroke:var(--ic-ink,currentColor)" x="8" y="11" width="32" height="29" rx="2"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M8 19 H40 M16 7.5 V14 M32 7.5 V14"/>
+    <g style="fill:var(--ic-ink,currentColor);stroke:none">
       <circle cx="16" cy="26" r="1.7"/><circle cx="24" cy="26" r="1.7"/><circle cx="32" cy="26" r="1.7"/>
       <circle cx="16" cy="33" r="1.7"/><circle cx="24" cy="33" r="1.7"/>
     </g>
-    <rect class="ic-solid-a" x="29.5" y="30.5" width="5" height="5" rx="1"/>
+    <rect style="fill:var(--ic-accent,currentColor);stroke:none" x="29.5" y="30.5" width="5" height="5" rx="1"/>
   </symbol>
 <symbol id="ic-articles" viewBox="0 0 48 48">
-    <path class="ic-i" d="M12 9 H29 L36 16 V39 H12 Z M29 9 V16 H36"/>
-    <path class="ic-a" d="M17 22 H30"/>
-    <path class="ic-b" d="M17 28 H31 M17 33 H25"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M12 9 H29 L36 16 V39 H12 Z M29 9 V16 H36"/>
+    <path style="stroke:var(--ic-accent,currentColor)" d="M17 22 H30"/>
+    <path style="stroke:var(--ic-blue,currentColor)" d="M17 28 H31 M17 33 H25"/>
   </symbol>
 <symbol id="ic-shop" viewBox="0 0 48 48">
-    <path class="ic-i" d="M26 9 H37 a2 2 0 0 1 2 2 V22 L22 39 a2 2 0 0 1 -2.8 0 L9 28.8 a2 2 0 0 1 0 -2.8 Z"/>
-    <circle class="ic-a" cx="32.5" cy="15.5" r="2.5"/>
+    <path style="stroke:var(--ic-ink,currentColor)" d="M26 9 H37 a2 2 0 0 1 2 2 V22 L22 39 a2 2 0 0 1 -2.8 0 L9 28.8 a2 2 0 0 1 0 -2.8 Z"/>
+    <circle style="stroke:var(--ic-accent,currentColor)" cx="32.5" cy="15.5" r="2.5"/>
   </symbol>
 </svg>

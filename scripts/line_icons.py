@@ -69,7 +69,8 @@ def main(argv: list[str]) -> int:
             print(f"missing symbol ic-{name} in {SPRITE.name} (for {path})", file=sys.stderr)
             return 1
         svg = render(syms[name])
-        current = path.read_text(encoding="utf-8") if path.exists() else None
+        # Compare without line endings: git's autocrlf checks these out as CRLF.
+        current = path.read_bytes().decode("utf-8").replace("\r\n", "\n") if path.exists() else None
         if current == svg:
             continue
         stale.append(path)

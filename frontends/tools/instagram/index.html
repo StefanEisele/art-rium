@@ -839,7 +839,11 @@
       color: var(--text); font-size: 14px; font-weight: 500;
       padding: 10px 18px; border-radius: 20px;
       opacity: 0; transition: opacity 0.25s, transform 0.25s;
-      pointer-events: none; white-space: nowrap; z-index: 999;
+      pointer-events: none; z-index: 999;
+      /* Wraps instead of running off a phone screen: as wide as the text,
+         never wider than the viewport minus the gutters. */
+      width: max-content; max-width: calc(100vw - 32px);
+      white-space: normal; text-align: center; line-height: 1.35;
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     #toast.error { background: rgba(255,69,58,0.2); color: var(--red); }
@@ -1227,9 +1231,15 @@
     <div class="detail-actions">
       <button class="detail-btn save" onclick="saveDetail()">Save</button>
       <button class="detail-btn post-now" id="detail-post-now" onclick="postNow()">Post Now</button>
-      <button class="detail-btn post-now" id="detail-handed" onclick="markHandedOver(state.activePost.id, true)" style="display:none">✓ Übergeben</button>
       <button class="detail-btn save" id="detail-reopen" onclick="reopenHandover()" style="display:none">Zurück in die Übergabe</button>
     </div>
+    <!-- Handover posts: the same share flow as the card in "Zur Übergabe",
+         since a post is just as often opened from the timeline. -->
+    <div class="handover-actions" id="detail-handover-actions" style="display:none">
+      <button class="primary wide" id="detail-ho-share">Dateien laden</button>
+      <button class="done wide" id="detail-handed">Als in Instagram geplant abhaken</button>
+    </div>
+    <div class="handover-error" id="detail-ho-err" style="display:none"></div>
     <div class="detail-actions" id="detail-secondary-actions">
       <button class="detail-btn mark-posted" id="detail-mark-posted" onclick="markPosted()">Mark as Posted</button>
       <button class="detail-btn cancel-post" onclick="cancelPost()">Cancel</button>
@@ -1323,7 +1333,7 @@ const fmtMonth = (iso) => {
   return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 };
 
-const statusLabel = (s) => ({ scheduled: 'Scheduled', posted: 'Posted', cancelled: 'Cancelled', failed: 'Failed', handed_over: 'Übergeben' }[s] || s);
+const statusLabel = (s) => ({ scheduled: 'Scheduled', posted: 'Posted', cancelled: 'Cancelled', failed: 'Failed', handed_over: 'In IG geplant' }[s] || s);
 const statusClass = (s) => `status-badge status-${s}`;
 
 const fmtTime = (iso) => {
@@ -2869,11 +2879,22 @@ function openDetail(post) {
   const isPosted = post.status === 'posted';
   const isFailed = post.status === 'failed';
   // A handover post is never published from here: no Post Now, no Mark as
-  // Posted — "Übergeben" is its done, and it can be taken back.
+  // Posted — ticking it off as planned in Instagram is its done (and can be
+  // taken back). The share flow lives here too, not only on the card.
   $('detail-post-now').style.display    = (isPosted || isHandover) ? 'none' : '';
   $('detail-mark-posted').style.display = (isPosted || isHandover) ? 'none' : '';
-  $('detail-handed').style.display      = (isHandover && isScheduled) ? '' : 'none';
+  $('detail-handover-actions').style.display = (isHandover && isScheduled) ? '' : 'none';
   $('detail-reopen').style.display      = (isHandover && post.status === 'handed_over') ? '' : 'none';
+  if (isHandover && isScheduled) {
+    const shareBtn = $('detail-ho-share');
+    const loaded = handoverFiles.has(post.id);
+    shareBtn.textContent = loaded ? 'An Instagram teilen' : 'Dateien laden';
+    shareBtn.onclick = () => (handoverFiles.has(post.id)
+      ? shareHandover(post.id, shareBtn, 'detail-ho-err')
+      : loadHandover(post.id, shareBtn, 'detail-ho-err'));
+    $('detail-handed').onclick = () => markHandedOver(post.id, true);
+    $('detail-ho-err').style.display = 'none';
+  }
   $('detail-retry-row').style.display = isFailed ? '' : 'none';
   $('detail-retry-btn').style.display = isFailed ? '' : 'none';
 
@@ -3333,7 +3354,7 @@ function handoverCardHTML(p) {
         <button class="primary wide" id="ho-share-${p.id}"
                 onclick="${loaded ? `shareHandover('${p.id}')` : `loadHandover('${p.id}')`}">
           ${loaded ? 'An Instagram teilen' : 'Dateien laden'}</button>
-        <button class="done wide" onclick="markHandedOver('${p.id}')">✓ In Instagram geplant</button>
+        <button class="done wide" onclick="markHandedOver('${p.id}')">Als in Instagram geplant abhaken</button>
       </div>
     </div>`;
 }
@@ -3376,16 +3397,22 @@ async function copyHandoverCollabs(id) {
   ArtRium.toast(ok ? 'Partner kopiert ✓' : 'Kopieren ging nicht', !ok);
 }
 
-function setHandoverError(id, msg) {
-  const el = $(`ho-err-${id}`);
+// Posts whose share sheet was actually completed in this page's lifetime —
+// ticking one off without that asks first (an accidental tap made a post
+// vanish from the list before it ever reached Instagram).
+const handoverShared = new Set();
+
+function setHandoverError(errId, msg) {
+  const el = $(errId);
   if (!el) return;
   el.textContent = msg || '';
   el.style.display = msg ? '' : 'none';
 }
 
-async function loadHandover(id) {
-  const btn = $(`ho-share-${id}`);
-  setHandoverError(id, '');
+/** Fetch the package into File objects. `btn`/`errId` default to the card's;
+ *  the detail modal passes its own. */
+async function loadHandover(id, btn = $(`ho-share-${id}`), errId = `ho-err-${id}`) {
+  setHandoverError(errId, '');
   btn.disabled = true;
   btn.textContent = 'Paket wird vorbereitet…';
   try {
@@ -3400,26 +3427,29 @@ async function loadHandover(id) {
     }
     handoverFiles.set(id, out);
     btn.textContent = 'An Instagram teilen';
-    btn.onclick = () => shareHandover(id);
+    btn.onclick = () => shareHandover(id, btn, errId);
   } catch (e) {
     btn.textContent = 'Dateien laden';
-    setHandoverError(id, e.message || 'Laden fehlgeschlagen');
+    setHandoverError(errId, e.message || 'Laden fehlgeschlagen');
   } finally {
     btn.disabled = false;
   }
 }
 
-async function shareHandover(id) {
+async function shareHandover(id, btn = $(`ho-share-${id}`), errId = `ho-err-${id}`) {
   const files = handoverFiles.get(id);
-  if (!files) return loadHandover(id);
-  setHandoverError(id, '');
+  if (!files) return loadHandover(id, btn, errId);
+  setHandoverError(errId, '');
   // Files only, no text: several share targets drop files when text rides
   // along, and Instagram ignores the text anyway — the caption is copied.
+  // navigator.share() is called with nothing awaited before it: iOS Safari
+  // only opens the sheet while the tap is still the current user gesture.
   if (navigator.canShare && navigator.canShare({ files })) {
     try {
       await navigator.share({ files });
+      handoverShared.add(id);
     } catch (e) {
-      if (e.name !== 'AbortError') setHandoverError(id, `Teilen ging nicht: ${e.message}`);
+      if (e.name !== 'AbortError') setHandoverError(errId, `Teilen ging nicht: ${e.name}: ${e.message}`);
     }
     return;
   }
@@ -3432,12 +3462,15 @@ async function shareHandover(id) {
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
-  setHandoverError(id, window.isSecureContext
+  handoverShared.add(id);
+  setHandoverError(errId, window.isSecureContext
     ? 'Dieser Browser kann keine Dateien teilen; sie wurden gespeichert.'
     : 'Teilen braucht HTTPS: öffne art-rium über die Tunnel-Adresse. Die Dateien wurden gespeichert.');
 }
 
 async function markHandedOver(id, fromDetail = false) {
+  if (!handoverShared.has(id)
+      && !confirm('Noch nicht an Instagram geteilt.\n\nTrotzdem als in Instagram geplant abhaken?')) return;
   try {
     await api(`/api/instagram/posts/${id}`, {
       method: 'PATCH',
@@ -3445,7 +3478,8 @@ async function markHandedOver(id, fromDetail = false) {
       body: JSON.stringify({ status: 'handed_over' }),
     });
     handoverFiles.delete(id);
-    ArtRium.toast('Abgehakt ✓ — zurückholen geht in den Details');
+    handoverShared.delete(id);
+    ArtRium.toast('Abgehakt ✓');
     if (fromDetail) closeDetail();
     await loadTimeline();
   } catch (e) {

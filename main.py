@@ -24,7 +24,6 @@ from core.tasks import safe_create_task
 from services.ollama.analysis import warm_titler_model
 from services.video_api.queue import CloudVideoQueue
 from workers.comfy_listener import ComfyListener
-from workers.instagram_scheduler import InstagramScheduler
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -62,9 +61,8 @@ async def lifespan(app: FastAPI):
     comfy_task = safe_create_task(listener.run(), name="comfy_listener")
     app.state.comfy_listener = listener
 
-    # Start Instagram auto-poster
-    scheduler = InstagramScheduler()
-    scheduler_task = safe_create_task(scheduler.run(), name="instagram_scheduler")
+    # No Instagram auto-poster since 2026-11-21: posts are prepared here and
+    # published from the phone (routers/instagram.py, handover path).
 
     # Start the paid cloud-render queue. Its first act is to reconcile: MiniMax
     # tasks outlive this process, so anything still in flight is adopted and
@@ -84,10 +82,9 @@ async def lifespan(app: FastAPI):
 
     cloud_queue.stop()
     comfy_task.cancel()
-    scheduler_task.cancel()
     warm_task.cancel()
     cloud_task.cancel()
-    for t in (comfy_task, scheduler_task, warm_task, cloud_task):
+    for t in (comfy_task, warm_task, cloud_task):
         try:
             await t
         except asyncio.CancelledError:
@@ -236,7 +233,7 @@ async def gate_frontend(request: Request, call_next):
 
 
 # ── Routers ──────────────────────────────────────────────────────────────────
-from routers import cut, embeddings, forms, generate, images, iterate, series, titler, instagram, vace, video, video_api, articles, site_preview, system, improv, music  # noqa: E402  (after app is created)
+from routers import cut, embeddings, forms, generate, images, iterate, series, titler, instagram, vace, video, video_api, articles, site_preview, system, improv, music, kachel  # noqa: E402  (after app is created)
 
 app.include_router(generate.router)
 app.include_router(images.router)
@@ -255,6 +252,7 @@ app.include_router(site_preview.router)  # before the "/" static mount below
 app.include_router(system.router)
 app.include_router(improv.router)
 app.include_router(music.router)
+app.include_router(kachel.router)
 
 # ── Static frontends ──────────────────────────────────────────────────────────
 # Mount order matters: /shared and /tools/* must precede the / catch-all.
@@ -285,8 +283,13 @@ if __name__ == "__main__":
 
     uvicorn.run(
         "main:app",
-        host="0.0.0.0",
+        host=settings.host,
         port=settings.port,
+        # Keep request.client the real TCP peer. With proxy headers on, uvicorn
+        # swaps a loopback peer for X-Forwarded-For (tailscale serve sends the
+        # tailnet IP there), and core/auth.py could no longer tell that the
+        # Tailscale identity header came from the local serve proxy.
+        proxy_headers=False,
         ssl_keyfile=str(ssl_key) if use_ssl else None,
         ssl_certfile=str(ssl_cert) if use_ssl else None,
         log_level="info",

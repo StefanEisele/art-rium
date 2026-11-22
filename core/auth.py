@@ -41,6 +41,31 @@ def _is_direct_local_request(request: Request) -> bool:
     return not any(h in request.headers for h in _PROXY_HEADERS)
 
 
+# ── Tailscale identity ────────────────────────────────────────────────────────
+#
+# `tailscale serve` proxies tailnet requests to the loopback port and adds the
+# requester's login as Tailscale-User-Login (replacing any client-supplied
+# one). Only that proxy can reach us from loopback with the header — the
+# server binds to 127.0.0.1 — except a Cloudflare tunnel, whose requests carry
+# cf-connecting-ip and whose headers come straight from the internet.
+
+TAILSCALE_LOGIN_HEADER = "tailscale-user-login"
+_LOOPBACK = ("127.0.0.1", "::1")
+
+
+def tailscale_login(headers, client_host: str) -> str | None:
+    """The tailnet login `tailscale serve` vouches for, or None."""
+    if client_host not in _LOOPBACK or "cf-connecting-ip" in headers:
+        return None
+    login = (headers.get(TAILSCALE_LOGIN_HEADER) or "").strip().lower()
+    return login or None
+
+
+def tailscale_login_allowed(login: str) -> bool:
+    allowed = settings.allowed_tailscale_logins
+    return not allowed or login in allowed
+
+
 def verify_api_key(key: str | None) -> bool:
     """Constant-time check against the configured bearer key."""
     return bool(key) and bool(settings.api_key) and secrets.compare_digest(key, settings.api_key)
@@ -88,8 +113,12 @@ def _extract_bearer_key(request: Request) -> str | None:
 
 
 def auth_ok(request: Request) -> bool:
-    """Direct local access bypasses auth; everything else needs the API key
-    (header/query-param) or a valid session cookie."""
+    """A tailnet request is decided by its Tailscale login; direct local access
+    bypasses auth; everything else needs the API key (header/query-param) or
+    a valid session cookie."""
+    login = tailscale_login(request.headers, request.client.host if request.client else "")
+    if login:
+        return tailscale_login_allowed(login)
     if _is_direct_local_request(request):
         return True
     if not settings.api_key:
@@ -107,6 +136,9 @@ def require_auth(request: Request) -> None:
 
 def ws_auth_ok(websocket: WebSocket) -> bool:
     ip = websocket.client.host if websocket.client else ""
+    login = tailscale_login(websocket.headers, ip)
+    if login:
+        return tailscale_login_allowed(login)
     if is_local_ip(ip) and not any(h in websocket.headers for h in _PROXY_HEADERS):
         return True
     if not settings.api_key:

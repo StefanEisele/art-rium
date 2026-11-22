@@ -97,3 +97,30 @@ class TestSessionToken:
         token = auth.create_session_token()
         monkeypatch.setattr(auth.settings, "api_key", "")
         assert auth.verify_session_token(token) is False
+
+
+class TestTailscaleIdentity:
+    """`tailscale serve` → loopback + Tailscale-User-Login decides access."""
+
+    def _req(self, host, headers):
+        from types import SimpleNamespace
+        return SimpleNamespace(client=SimpleNamespace(host=host), headers=headers,
+                               query_params={}, cookies={})
+
+    def test_an_allowed_login_through_serve_gets_in(self, monkeypatch):
+        monkeypatch.setattr(auth.settings, "tailscale_logins", "Me@Example.org")
+        assert auth.auth_ok(self._req("127.0.0.1", {"tailscale-user-login": "me@example.org"}))
+
+    def test_another_login_is_refused_even_from_loopback(self, monkeypatch):
+        monkeypatch.setattr(auth.settings, "tailscale_logins", "me@example.org")
+        assert not auth.auth_ok(self._req("127.0.0.1", {"tailscale-user-login": "x@example.org"}))
+
+    def test_the_header_from_a_lan_peer_is_not_trusted(self, monkeypatch):
+        monkeypatch.setattr(auth.settings, "tailscale_logins", "me@example.org")
+        req = self._req("192.168.0.20", {"tailscale-user-login": "me@example.org", "x-forwarded-for": "1.2.3.4"})
+        assert auth.tailscale_login(req.headers, "192.168.0.20") is None
+        assert not auth.auth_ok(req)
+
+    def test_the_header_through_a_cloudflare_tunnel_is_not_trusted(self):
+        headers = {"tailscale-user-login": "me@example.org", "cf-connecting-ip": "1.2.3.4"}
+        assert auth.tailscale_login(headers, "127.0.0.1") is None

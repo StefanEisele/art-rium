@@ -11,6 +11,10 @@ class Settings(BaseSettings):
 
     # ── Server ──────────────────────────────────────────────────────────────
     port: int = 8000
+    # Loopback only: from outside this machine art-rium is reached through
+    # `tailscale serve` (tailnet only, HTTPS), never directly from the LAN.
+    # The Tailscale identity header below is only trustworthy because of it.
+    host: str = "127.0.0.1"
 
     # ── Database ─────────────────────────────────────────────────────────────
     database_url: str = "postgresql+asyncpg://art_rium:changeme@localhost:5432/art_rium"
@@ -65,6 +69,14 @@ class Settings(BaseSettings):
 
     # ── Auth ─────────────────────────────────────────────────────────────────
     api_key: str = ""
+    # Tailnet logins (comma-separated) that `tailscale serve` may let in, e.g.
+    # "someone@example.com". Empty = any tailnet user. A request that carries a
+    # Tailscale identity is decided by this list alone (no key fallback).
+    tailscale_logins: str = ""
+
+    @property
+    def allowed_tailscale_logins(self) -> frozenset[str]:
+        return frozenset(x.strip().lower() for x in self.tailscale_logins.split(",") if x.strip())
 
     # ── WordPress ────────────────────────────────────────────────────────────
     wp_base_url: str = ""          # e.g. https://yourdomain.de

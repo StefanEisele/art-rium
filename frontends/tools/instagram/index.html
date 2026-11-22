@@ -930,15 +930,12 @@
       <div class="mode-toggle">
         <button id="mode-feed" class="active" onclick="setMode('feed')">Beitrag</button>
         <button id="mode-reel"           onclick="setMode('reel')">Reel</button>
+        <button id="mode-story"          onclick="setMode('story')">Story</button>
       </div>
 
-      <!-- Route: art-rium publishes it (Graph API / Pi), or it is handed to the
-           phone and finished in the Instagram app (library music, more
-           partners, the app's editor). -->
-      <div class="mode-toggle" id="route-toggle">
-        <button id="route-auto" class="active" onclick="setRoute('auto')">Automatisch</button>
-        <button id="route-handover"            onclick="setRoute('handover')">📱 Übergabe</button>
-      </div>
+      <!-- Since 2026-11-21 every post is prepared here and finished in the
+           Instagram app from the phone (library music, partners, the app's
+           editor, its own scheduling). art-rium publishes nothing itself. -->
       <div class="images-hint" id="route-hint"></div>
 
       <!-- Selected media strip (feed mode) — mixed images + videos -->
@@ -970,7 +967,7 @@
       <textarea id="caption-input" placeholder="Write a caption…" rows="3"></textarea>
 
       <!-- Hashtag picker -->
-      <div class="hashtag-row">
+      <div class="hashtag-row" id="hashtag-row">
         <select id="hashtag-select" class="hashtag-select">
           <option value="">— Add hashtag set —</option>
           <option value="#aiart #generativeart #aigenerated #aiartwork #aiartcommunity">AI Art — Community</option>
@@ -985,7 +982,7 @@
       </div>
 
       <!-- Collaborators -->
-      <div>
+      <div id="collab-block">
         <input class="collab-input" id="collab-input" type="text"
                autocapitalize="none" autocorrect="off" spellcheck="false"
                placeholder="Collaborators — @username, @username">
@@ -1305,7 +1302,7 @@ const state = {
   detailAiLabel: false,
   // Route of the new post: 'auto' = art-rium publishes (local Graph / Pi),
   // 'handover' = finished in the Instagram app from the phone.
-  route: 'auto',
+  route: 'handover',             // the only route left (automatic publishing is off)
   dispatchRowShown: false,       // probeOutpost() decided to show the cloud toggle
 };
 
@@ -1483,7 +1480,7 @@ function renderTimeline() {
       const leadTitle  = (media[0]?.title || media[0]?.filename) || p.image?.title || p.image?.filename || '';
       const titleText = isReel
         ? `🎬 Reel · ${(p.reel_video_ids || []).length} clip${(p.reel_video_ids || []).length === 1 ? '' : 's'}`
-        : leadTitle;
+        : p.kind === 'story' ? `◐ Story · ${leadTitle}` : leadTitle;
 
       // Companion badges — reel companion only renders for kind='feed';
       // for kind='reel' rows the post itself is the reel, so we skip it.
@@ -1593,7 +1590,7 @@ function updateScheduleBtn() {
 // remembered value would quietly override a server-side policy change about
 // AI disclosure, which is not a setting to be clever with.
 const IG_SESSION_KEYS = ['mode', 'selectedMedia', 'selectedReelVideos',
-                         'reelVideoId', 'reelVideo', 'frameRatio', 'route'];
+                         'reelVideoId', 'reelVideo', 'frameRatio'];
 
 const igSession = ArtRium.session('instagram', {
   version: 1,
@@ -1611,14 +1608,22 @@ function resetSession() {
 
 // ── Mode toggle ───────────────────────────────────────────────────────────────
 function setMode(m) {
-  if (m !== 'feed' && m !== 'reel') return;
+  if (!['feed', 'reel', 'story'].includes(m)) return;
   state.mode = m;
   $('mode-feed').classList.toggle('active', m === 'feed');
   $('mode-reel').classList.toggle('active', m === 'reel');
-  $('feed-images-wrap').style.display = m === 'feed' ? '' : 'none';
+  $('mode-story').classList.toggle('active', m === 'story');
+  $('feed-images-wrap').style.display = m === 'reel' ? 'none' : '';
   $('reel-videos-wrap').style.display = m === 'reel' ? '' : 'none';
-  $('new-post-heading').textContent = m === 'reel' ? 'Schedule a Reel' : 'Schedule a Post';
-  $('schedule-btn').textContent     = m === 'reel' ? 'Schedule Reel'  : 'Schedule Post';
+  $('new-post-heading').textContent =
+    m === 'reel' ? 'Reel vorbereiten' : m === 'story' ? 'Story vorbereiten' : 'Beitrag vorbereiten';
+  // A story has no caption, no hashtags and no co-authors, and it is shown
+  // full screen, so the feed frame and its preview mean nothing there.
+  const story = m === 'story';
+  $('caption-input').style.display = story ? 'none' : '';
+  $('hashtag-row').style.display   = story ? 'none' : '';
+  $('collab-block').style.display  = story ? 'none' : '';
+  renderSelectedStrip();
 
   // Reel companion (the +1h/+1day reel chip set) is only meaningful in feed mode —
   // a standalone reel IS the reel.
@@ -1656,21 +1661,18 @@ function setMode(m) {
 }
 
 // ── Route: automatic vs. handover ─────────────────────────────────────────────
-function setRoute(r) {
-  if (r !== 'auto' && r !== 'handover') return;
-  state.route = r;
+function setRoute() {
+  // Kept as a no-op for old handlers: handover is the only route.
   applyRoute();
 }
 
 /** Everything the route changes in the create form. Also called by setMode(),
  *  since a reel's toggle state and the button label depend on both. */
 function applyRoute() {
-  const ho = state.route === 'handover';
-  $('route-auto').classList.toggle('active', !ho);
-  $('route-handover').classList.toggle('active', ho);
-  $('route-hint').textContent = ho
-    ? 'Wird nicht automatisch gepostet: Du gibst ihn am iPhone an Instagram weiter, fügst dort Musik und Partner hinzu und planst ihn in der App.'
-    : 'art-rium veröffentlicht zur geplanten Zeit. Musik nur, wenn sie schon im Video ist; höchstens 3 Partner.';
+  const ho = true;
+  $('route-hint').textContent = state.mode === 'story'
+    ? 'Am iPhone an Instagram teilen und „Story" wählen. Jede Datei wird eine Story-Folie.'
+    : 'Wird nicht automatisch gepostet: Du gibst ihn am iPhone an Instagram weiter, fügst dort Musik und Partner hinzu und planst ihn in der App.';
   // Companions and the Pi toggle are automation; the app does both on handover.
   $('companion-fold').style.display = ho ? 'none' : '';
   $('dispatch-row').style.display = (!ho && state.dispatchRowShown) ? 'flex' : 'none';
@@ -1678,10 +1680,8 @@ function applyRoute() {
   $('collab-hint').textContent = ho
     ? 'Partner trägst du in der App ein; diese Liste steht auf der Übergabe-Karte zum Kopieren.'
     : 'Up to 3 public accounts, invited as co-authors. They must accept before the post shows on their profile. Not available on stories.';
-  const reel = state.mode === 'reel';
-  $('schedule-btn').textContent = ho
-    ? (reel ? 'Reel für Übergabe vorbereiten' : 'Für Übergabe vorbereiten')
-    : (reel ? 'Schedule Reel' : 'Schedule Post');
+  $('schedule-btn').textContent = state.mode === 'reel' ? 'Reel für Übergabe vorbereiten'
+    : state.mode === 'story' ? 'Story für Übergabe vorbereiten' : 'Für Übergabe vorbereiten';
   updateCollabWarning();
   _updateReelNudge();
 }
@@ -1781,7 +1781,7 @@ function renderSelectedStrip() {
   const previewBtn = $('preview-btn');
   if (previewBtn) {
     const nFilled = state.selectedMedia.filter(m => m.crop_mode === 'fill').length;
-    previewBtn.style.display = state.selectedMedia.length ? '' : 'none';
+    previewBtn.style.display = (state.selectedMedia.length && state.mode !== 'story') ? '' : 'none';
     previewBtn.textContent = nFilled
       ? `👁 Vorschau · ${nFilled} formatfüllend`
       : '👁 Instagram-Vorschau & Zuschnitt';
@@ -2550,7 +2550,7 @@ function clearReelVideo(target) {
 async function schedulePost() {
   const btn = $('schedule-btn');
   btn.disabled = true;
-  btn.textContent = state.mode === 'reel' ? 'Scheduling…' : 'Scheduling…';
+  btn.textContent = 'Wird vorbereitet…';
 
   try {
     let body;
@@ -2583,17 +2583,18 @@ async function schedulePost() {
       };
     } else {
       if (state.selectedMedia.length === 0) return;
+      const story = state.mode === 'story';
       body = {
-        kind:                 'feed',
+        kind:                 story ? 'story' : 'feed',
         media:                state.selectedMedia.map(m => ({
           kind: m.kind, id: m.id,
-          crop_mode: m.crop_mode || 'fit',
+          crop_mode: story ? 'fit' : (m.crop_mode || 'fit'),
           crop_offset: m.crop_offset ?? 0.5,
         })),
         frame_ratio:          state.frameRatio,
         ai_label:             state.aiLabel,
-        caption:              $('caption-input').value.trim() || null,
-        collaborators:        collaborators.length ? collaborators : null,
+        caption:              story ? null : ($('caption-input').value.trim() || null),
+        collaborators:        (!story && collaborators.length) ? collaborators : null,
         scheduled_at:         state.computedDate,
         ...companions,
         ...(handover ? {} : {
@@ -2677,10 +2678,10 @@ function renderDetailMediaUI() {
   strip.innerHTML = '';
   if (!state.activePost) return;
   const post = state.activePost;
-  // Outpost-dispatched posts forbid media edits server-side (409), but
-  // caption / retime stays editable — keep the strip read-only there.
-  const isOutpost = post.dispatch_target === 'outpost';
-  const editable = post.kind === 'feed' && post.status === 'scheduled' && !isOutpost;
+  // Only a handover post that is still waiting can change its media; rows
+  // from the old automatic routes are read-only.
+  const editable = (post.kind === 'feed' || post.kind === 'story')
+    && post.status === 'scheduled' && post.dispatch_target === 'handover';
 
   const lastIdx = state.detailMedia.length - 1;
   state.detailMedia.forEach((m, idx) => {
@@ -2778,11 +2779,11 @@ function renderDetailMediaUI() {
   // time, and an outpost post has already been handed over.
   const previewBtn = $('detail-preview-btn');
   const nFilled = state.detailMedia.filter(m => m.crop_mode === 'fill').length;
-  previewBtn.style.display = state.detailMedia.length ? '' : 'none';
+  previewBtn.style.display = (state.detailMedia.length && post.kind !== 'story') ? '' : 'none';
   previewBtn.textContent = nFilled
     ? `👁 Vorschau · ${nFilled} formatfüllend`
     : '👁 Instagram-Vorschau & Zuschnitt';
-  $('detail-ai-row').style.display = (post.status === 'scheduled' && !isOutpost) ? '' : 'none';
+  $('detail-ai-row').style.display = (post.status === 'scheduled' && post.dispatch_target === 'handover') ? '' : 'none';
   $('detail-ai-label').disabled = !editable;
 }
 
@@ -2888,8 +2889,9 @@ function openDetail(post) {
   // A handover post is never published from here: no Post Now, no Mark as
   // Posted — ticking it off as planned in Instagram is its done (and can be
   // taken back). The share flow lives here too, not only on the card.
-  $('detail-post-now').style.display    = (isPosted || isHandover) ? 'none' : '';
-  $('detail-mark-posted').style.display = (isPosted || isHandover) ? 'none' : '';
+  // Nothing publishes from here any more (automatic publishing is off).
+  $('detail-post-now').style.display    = 'none';
+  $('detail-mark-posted').style.display = 'none';
   $('detail-handover-actions').style.display = (isHandover && isScheduled) ? '' : 'none';
   $('detail-reopen').style.display      = (isHandover && post.status === 'handed_over') ? '' : 'none';
   if (isHandover && isScheduled) {
@@ -2953,8 +2955,8 @@ async function saveDetail() {
       // Media composition is editable only for kind='feed' on locally-
       // scheduled posts. Outpost-dispatched posts reject media edits with
       // 409, so we skip the field for them (caption/retime still apply).
-      const mediaEditable = state.activePost.kind === 'feed'
-        && state.activePost.dispatch_target !== 'outpost';
+      const mediaEditable = (state.activePost.kind === 'feed' || state.activePost.kind === 'story')
+        && state.activePost.dispatch_target === 'handover';
       if (mediaEditable) {
         if (state.detailMedia.length === 0) {
           ArtRium.toast('Post must have at least one image or video', true);
@@ -3259,7 +3261,7 @@ window.addEventListener('load', async () => {
   );
 
   await Promise.all([
-    loadTimeline(), loadLastPost(), loadAllVideos(), probeOutpost(),
+    loadTimeline(), loadLastPost(), loadAllVideos(),
     loadFramingDefaults(),
   ]);
 
@@ -3344,6 +3346,7 @@ function handoverCardHTML(p) {
     : `<div class="thumb-placeholder">🎬</div>`}${n > 1 ? `<span class="ho-num">${i + 1}</span>` : ''}</div>`).join('');
   const kind = isReel
     ? `Reel · ${(p.reel_video_ids || []).length} Clip${(p.reel_video_ids || []).length === 1 ? '' : 's'} → 1 Video`
+    : p.kind === 'story' ? `Story · ${n} Folie${n === 1 ? '' : 'n'}`
     : (n > 1 ? `Karussell · ${n} Teile` : ((p.media || [])[0]?.kind === 'video' ? 'Video' : 'Bild'));
   const facts = [];
   if (p.music_note) facts.push(`<div>🎵 <b>${escHtml(p.music_note)}</b></div>`);

@@ -34,7 +34,7 @@ for /f "usebackq tokens=1,* delims==" %%a in (".env") do (
 if "%HAS_KEY%"=="0" (
     echo.
     echo  WARNING: No API_KEY set in .env!
-    echo  Anyone who finds your tunnel URL can use your GPU.
+    echo  The key still guards scripts that call the API directly.
     echo.
     set /p GENKEY="  Enter API key (or press Enter to generate one): "
     if "!GENKEY!"=="" (
@@ -67,7 +67,7 @@ for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":%PORT%" ^| findstr "LISTENI
 taskkill /IM python.exe /FI "WINDOWTITLE eq art-rium server" /F >nul 2>&1
 timeout /t 3 /nobreak >nul
 
-echo  Starting server in HTTP mode ^(for tunnel^)...
+echo  Starting server in HTTP mode ^(behind tailscale serve^)...
 start "art-rium server" cmd /k cd /d "%~dp0" ^&^& call venv\Scripts\activate ^&^& python main.py --http
 echo  Waiting for server to be ready...
 set TRIES=0
@@ -80,15 +80,19 @@ if not errorlevel 1 (
     goto server_ready
 )
 if %TRIES% geq 15 (
-    echo  WARNING: Server not responding after 30s — starting tunnel anyway.
+    echo  WARNING: Server not responding after 30s.
     goto server_ready
 )
 echo  Still waiting ^(%TRIES%/15^)...
 goto wait_loop
 :server_ready
 
-echo  Cloudflare tunnel: https://art-rium.stefaneisele.com
-echo  (cloudflared runs as a Windows service — always on)
+:: Tailnet only: tailscale serve terminates HTTPS on the desktop's ts.net name
+:: and hands the request to the loopback port with the requester's login.
+:: The setting persists (--bg), so re-running it is harmless.
+tailscale serve --bg --https=443 http://127.0.0.1:%PORT% >nul 2>&1
+echo  Tailnet: https://stefan-desktop.tail4e4cad.ts.net
+echo  (nur im Tailscale-Netz erreichbar; lokal: http://127.0.0.1:%PORT%)
 echo.
 pause
 

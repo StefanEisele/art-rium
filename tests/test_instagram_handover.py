@@ -53,17 +53,43 @@ def test_companions_are_refused_on_handover(field, value):
     assert exc.value.status_code == 400 and field in exc.value.detail
 
 
-def test_post_now_refuses_a_handover_post(monkeypatch):
-    monkeypatch.setattr(router, "missing_config", lambda: [])
-    post = SimpleNamespace(dispatch_target="handover", status="scheduled")
+# ── Automatic publishing is switched off (2026-11-21) ────────────────────────
+
+@pytest.mark.parametrize("target", ["local", "outpost"])
+def test_new_posts_cannot_take_an_automatic_route(target):
+    body = router.PostCreate(
+        scheduled_at=datetime.now(timezone.utc) + timedelta(days=1), dispatch_target=target,
+    )
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(router.create_post(body, db=None))
+    assert exc.value.status_code == 400 and "handover" in exc.value.detail
+
+
+def test_the_default_route_is_handover():
+    assert router.PostCreate(scheduled_at=datetime.now(timezone.utc)).dispatch_target == "handover"
+
+
+def test_no_endpoint_publishes_any_more():
+    paths = {r.path for r in router.router.routes}
+    assert not any(p.endswith("/post-now") or p.endswith("/outpost-status") for p in paths)
+
+
+def test_an_automatically_published_post_is_read_only():
+    post = SimpleNamespace(dispatch_target="outpost", status="posted")
 
     class FakeDb:
         async def get(self, model, pk):
             return post
 
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(router.post_now(uuid.uuid4(), db=FakeDb()))
-    assert exc.value.status_code == 400 and "Instagram app" in exc.value.detail
+        asyncio.run(router.update_post(uuid.uuid4(), router.PostUpdate(caption="x"), db=FakeDb()))
+    assert exc.value.status_code == 400 and "read-only" in exc.value.detail
+
+
+def test_a_story_goes_out_uncropped_whatever_the_client_sent():
+    items = [router.MediaItem(kind="image", id=uuid.uuid4(), crop_mode="fill", crop_offset=0.2)]
+    assert router._crop_specs_for("story", items) == [("fit", 0.5)]
+    assert router._crop_specs_for("feed", items) == [("fill", 0.2)]
 
 
 def test_the_graph_publisher_refuses_a_handover_post(monkeypatch):

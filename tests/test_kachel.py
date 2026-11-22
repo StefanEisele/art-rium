@@ -26,3 +26,11 @@ def test_an_overdue_handover_turns_amber_and_the_next_one_is_named():
     assert k["zeilen"][1]["wert"] == "2"
     assert k["zeilen"][2]["wert"].endswith("Story")
     assert len(k["zeilen"]) <= 4
+
+
+def test_the_chart_counts_the_week_ahead_per_day():
+    posts = [_post(1), _post(2), _post(30), _post(24 * 9), _post(-3)]   # one too far, one overdue
+    g = build_kachel(posts, 0, {"reachable": True}, NOW)["grafik"]
+    assert g["art"] == "balken" and len(g["balken"]) == 7
+    assert g["balken"][0]["label"] == "heute"
+    assert sum(b["wert"] for b in g["balken"]) == 3 and g["text"] == "3 geplant"

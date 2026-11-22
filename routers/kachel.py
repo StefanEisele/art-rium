@@ -24,11 +24,27 @@ from services.comfy import control as comfy_control
 router = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
 
 KIND_LABEL = {"feed": "Beitrag", "reel": "Reel", "story": "Story"}
+WEEKDAY = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+CHART_DAYS = 7
 
 
 def _when(dt: datetime) -> str:
     # The desktop's own zone: Windows ships no tz database for zoneinfo.
     return dt.astimezone().strftime("%d.%m. %H:%M")
+
+
+def week_chart(upcoming: list[InstagramPost], now: datetime) -> dict:
+    """Posts waiting for the phone per day, today and the six days after (desktop's zone)."""
+    today = now.astimezone().date()
+    counts = [0] * CHART_DAYS
+    for p in upcoming:
+        day = (p.scheduled_at.astimezone().date() - today).days
+        if 0 <= day < CHART_DAYS:
+            counts[day] += 1
+    bars = [{"label": "heute" if i == 0 else WEEKDAY[(today.weekday() + i) % 7], "wert": n}
+            for i, n in enumerate(counts)]
+    return {"art": "balken", "titel": "Posts, nächste 7 Tage", "text": f"{sum(counts)} geplant",
+            "balken": bars}
 
 
 def build_kachel(posts: list[InstagramPost], jobs: int, comfy: dict, now: datetime) -> dict:
@@ -57,6 +73,7 @@ def build_kachel(posts: list[InstagramPost], jobs: int, comfy: dict, now: dateti
     return {
         "werkzeug": "art-rium",
         "titel": "art-rium",
+        "grafik": week_chart(upcoming, now),
         "stand": now.isoformat(timespec="seconds"),
         "ton": "warn" if hints else "ok",
         "zeilen": rows,
